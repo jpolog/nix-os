@@ -67,6 +67,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Declarative disk partitioning (apollo)
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Declarative Flatpak management (used on janus for apps not in nixpkgs)
     nix-flatpak.url = "github:gmodena/nix-flatpak";
 
@@ -74,7 +80,7 @@
     autofirma-nix.url = "github:nix-community/autofirma-nix";
   };
 
-  outputs = { self, nixpkgs, nixpkgs-stable, home-manager, nix-index-database, firefox-addons, sops-nix, nix-flatpak, autofirma-nix, ...}@inputs:
+  outputs = { self, nixpkgs, nixpkgs-stable, home-manager, nix-index-database, firefox-addons, sops-nix, nix-flatpak, autofirma-nix, disko, ...}@inputs:
     let
       system = "x86_64-linux";
       
@@ -196,6 +202,8 @@
             inherit inputs self;
           };
           modules = sharedModules ++ [
+            disko.nixosModules.disko
+            ./hosts/apollo/disko.nix
             ./hosts/apollo/configuration.nix
           ];
         };
