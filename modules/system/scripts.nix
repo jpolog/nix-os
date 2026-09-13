@@ -13,6 +13,27 @@ let
   # Development scripts
   dev-env = pkgs.writeShellScriptBin "dev-env" (builtins.readFile ../../scripts/dev/dev-env);
   nix-search = pkgs.writeShellScriptBin "nix-search" (builtins.readFile ../../scripts/dev/nix-search);
+
+  # Interactive flake scaffolder. Wrapped rather than plain writeShellScriptBin
+  # because it shells out to fzf/gum/jq, which must not depend on the caller's
+  # PATH. `nix` and `direnv` are deliberately left to the ambient environment.
+  mkflake = pkgs.symlinkJoin {
+    name = "mkflake";
+    paths = [ (pkgs.writeShellScriptBin "mkflake" (builtins.readFile ../../scripts/dev/mkflake)) ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      wrapProgram $out/bin/mkflake \
+        --prefix PATH : ${lib.makeBinPath (with pkgs; [
+          fzf
+          gum
+          jq
+          gnused
+          gawk
+          coreutils
+          findutils
+        ])}
+    '';
+  };
   docker-mon = pkgs.writeShellScriptBin "docker-mon" (builtins.readFile ../../scripts/dev/docker-mon);
   nix-repl-advanced = pkgs.writeShellScriptBin "nix-repl-advanced" (builtins.readFile ../../scripts/dev/nix-repl-advanced);
   git-recent = pkgs.writeShellScriptBin "git-recent" (builtins.readFile ../../scripts/dev/git-recent);
@@ -40,6 +61,7 @@ in
     auto-pause
     dev-env
     nix-search
+    mkflake
     docker-mon
     nix-repl-advanced
     git-recent

@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# mkflake -- interactively scaffold a flake devShell in the current directory.
+#
+#   1. pick a template (the same ones `nix flake init -t /etc/nixos#<name>` uses)
+#   2. toggle package groups and add individual nixpkgs attributes
+#   3. write flake.nix + .envrc + .gitignore, then optionally `direnv allow`
+#
+# The template's package list lives between the `mkflake:packages` and
+# `mkflake:end` markers; this script only ever rewrites that block, so a flake
+# you have since hand-edited survives a re-run.
+set -euo pipefail
+
+TEMPLATE_DIR="${MKFLAKE_TEMPLATE_DIR:-/etc/nixos/templates}"
+
+TMPBLOCK=$(mktemp)
+trap 'rm -f "$TMPBLOCK" flake.nix.tmp' EXIT
+
+die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+info() { printf '\033[34m::\033[0m %s\n' "$*"; }
+
+command -v fzf >/dev/null || die "fzf is required"
+
+have_gum=0
+command -v gum >/dev/null && have_gum=1
+
+ask() { # ask <prompt> <default>
+  if [ "$have_gum" = 1 ]; then
+    gum input --prompt "$1 " --value "$2"
+  else
+    local reply
+    read -r -p "$1 [$2] " reply
+    printf '%s' "${reply:-$2}"
+  fi
+}
+
+confirm() { # confirm <prompt>
+  if [ "$have_gum" = 1 ]; then
+    gum confirm "$1"
+  else
+    local reply
+    read -r -p "$1 [y/N] " reply
+    [[ "$reply" =~ ^[Yy]$ ]]
+  fi
+}
+
+# ── 1. template ──────────────────────────────────────────────────────────────
+[ -d "$TEMPLATE_DIR" ] || die "template dir not found: $TEMPLATE_DIR"
+
+TEMPLATE=$(
+  find "$TEMPLATE_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' \
+    | sort \
+    | fzf --prompt="template > " \
+          --header="Pick a project template (Esc to abort)" \
+          --preview="sed -n '1,3p;/mkflake:packages/,/mkflake:end/p' $TEMPLATE_DIR/{}/flake.nix" \
+          --preview-window=right:60%
+) || exit 0
+[ -n "$TEMPLATE" ] || exit 0
+
+SRC="$TEMPLATE_DIR/$TEMPLATE/flake.nix"
+[ -f "$SRC" ] || die "template has no flake.nix: $SRC"
+
+# Re-running in a directory that already has a marked-up flake: edit that one
+# in place instead of starting from the template, so hand-written changes
+# outside the package block survive.
+if [ -f flake.nix ] && grep -q 'mkflake:packages' flake.nix; then
+  if confirm "Existing flake.nix found -- update its package list in place?"; then
+    SRC=flake.nix
+    REUSE=1
+  fi
+fi
+
+# ── 2. packages ──────────────────────────────────────────────────────────────
+# Seed from whatever the source flake already declares (comments stripped).
+mapfile -t selected < <(
+  sed -n '/mkflake:packages/,/mkflake:end/p' "$SRC" \
+    | sed -n 's/^ *\([A-Za-z_][A-Za-z0-9_.-]*\)$/\1/p'
+)
+
+# Curated add-on groups. Keys are shown in the picker; values are the
+# nixpkgs attribute names added when the group is chosen.
+declare -A GROUPS=(
+  ["data-science"]="python312Packages.numpy python312Packages.pandas python312Packages.polars python312Packages.matplotlib python312Packages.seaborn python312Packages.scikit-learn"
+  ["deep-learning"]="python312Packages.torch python312Packages.torchvision python312Packages.transformers python312Packages.datasets"
+  ["notebooks"]="python312Packages.jupyterlab python312Packages.ipykernel python312Packages.nbconvert"
+  ["web-api"]="python312Packages.fastapi python312Packages.uvicorn python312Packages.pydantic python312Packages.httpx"
+  ["database"]="postgresql sqlite python312Packages.sqlalchemy python312Packages.psycopg2"
+  ["latex"]="texliveMedium pandoc"
+  ["container"]="docker-compose dive skopeo"
+  ["cloud"]="awscli2 google-cloud-sdk terraform kubectl"
+  ["js-frontend"]="nodejs_22 pnpm typescript biome"
+  ["rust-extra"]="cargo-nextest cargo-audit cargo-flamegraph"
+  ["go-extra"]="golangci-lint gotestsum goreleaser"
+  ["nix-tooling"]="nixfmt-rfc-style statix deadnix nil"
+)
+
+info "Choose package groups to add (Tab to multi-select, Enter to confirm, Esc for none)"
+mapfile -t chosen_groups < <(
+  printf '%s\n' "${!GROUPS[@]}" | sort \
+    | fzf --multi --prompt="groups > " \
+          --header="Tab = toggle · Enter = confirm · Esc = skip" \
+          --preview='echo "{}:"; echo' \
+          --preview-window=hidden
+) || true
+
+for g in "${chosen_groups[@]:-}"; do
+  [ -n "$g" ] || continue
+  # shellcheck disable=SC2206
+  extra=(${GROUPS[$g]})
+  selected+=("${extra[@]}")
+done
+
+# Free-form search over nixpkgs, if the index is available.
+if confirm "Browse nixpkgs for extra packages?"; then
+  QUERY=$(ask "nixpkgs search term (blank = everything, slow):" "${1:-}")
+  mapfile -t picked < <(
+    nix --extra-experimental-features 'nix-command flakes' \
+        search nixpkgs "$QUERY" --json 2>/dev/null \
+      | ${JQ:-jq} -r 'to_entries[] | "\(.key | sub("^legacyPackages\\.[^.]+\\."; ""))\t\(.value.description // "")"' \
+      | fzf --multi --prompt="nixpkgs > " --delimiter='\t' --with-nth=1,2 \
+      | cut -f1
+  ) || true
+  for p in "${picked[@]:-}"; do
+    [ -n "$p" ] && selected+=("$p")
+  done
+fi
+
+# De-duplicate and drop blanks, preserving order.
+mapfile -t packages < <(printf '%s\n' "${selected[@]:-}" | awk 'NF && !seen[$0]++')
+[ "${#packages[@]}" -gt 0 ] || die "no packages selected"
+
+# ── 3. write it out ──────────────────────────────────────────────────────────
+NAME=$(ask "Project name:" "$(basename "$PWD")")
+DESC=$(ask "Description:" "$NAME development environment")
+
+if [ -e flake.nix ] && [ -z "${REUSE:-}" ] && ! confirm "flake.nix exists -- overwrite?"; then
+  die "aborted"
+fi
+
+# Rewrite only the lines strictly between the two markers; everything else in
+# the template (and in a flake you have since hand-edited) is preserved.
+{
+  printf '      # `mkflake` rewrites everything between these two markers.\n'
+  printf '      # Edit by hand freely -- just keep the markers in place.\n'
+  printf '      projectPackages =\n'
+  printf '        pkgs: with pkgs; [\n'
+  printf '          %s\n' "${packages[@]}"
+  printf '        ];\n'
+} > "$TMPBLOCK"
+
+awk -v blockfile="$TMPBLOCK" '
+  /mkflake:packages/ {
+    print
+    while ((getline line < blockfile) > 0) print line
+    close(blockfile)
+    skip = 1
+    next
+  }
+  /mkflake:end/ { skip = 0; print; next }
+  !skip { print }
+' "$SRC" > flake.nix.tmp
+
+sed -i \
+  -e "s|^  description = \".*\";|  description = \"$DESC\";|" \
+  -e "s|name = \"[a-z]*-dev\";|name = \"$NAME-dev\";|" \
+  -e "s|^            name = \".*\";|            name = \"$NAME\";|" \
+  flake.nix.tmp
+
+mv flake.nix.tmp flake.nix
+
+for f in .envrc .gitignore; do
+  if [ ! -e "$f" ] && [ -e "$TEMPLATE_DIR/$TEMPLATE/$f" ]; then
+    cp "$TEMPLATE_DIR/$TEMPLATE/$f" "$f"
+    info "wrote $f"
+  fi
+done
+
+nix-instantiate --parse flake.nix >/dev/null \
+  || die "generated flake.nix does not parse -- left in place for inspection"
+
+info "wrote flake.nix ($TEMPLATE, ${#packages[@]} packages)"
+
+if command -v direnv >/dev/null && [ -e .envrc ] && confirm "Run 'direnv allow'?"; then
+  direnv allow
+fi
+
+info "Next: 'nix develop' (or let direnv do it), 'nix build .#docker' for a container."
