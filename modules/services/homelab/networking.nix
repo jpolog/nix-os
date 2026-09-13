@@ -27,8 +27,13 @@ in
   # ---------------------------------------------------------------------------
   services.openssh = {
     enable = true;
+    # settings.ListenAddress only takes a scalar; multiple bind addresses go
+    # through listenAddresses, which is what generates the ListenAddress lines.
+    listenAddresses = [
+      { addr = tailscaleIp; port = 22; }
+      { addr = "127.0.0.1"; port = 22; }
+    ];
     settings = {
-      ListenAddress = [ "${tailscaleIp}" "127.0.0.1" ];
       PasswordAuthentication = false;
       PermitRootLogin = "no";
     };

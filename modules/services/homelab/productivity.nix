@@ -37,7 +37,7 @@ in
     redis = {
       host = "127.0.0.1";
       port = 6379;
-      dbIndex = 0;
+      # dbIndex was dropped from the immich module; it only ever supported 0.
     };
   };
 

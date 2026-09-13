@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, pkgs, lib, ... }:
 
 {
   # Power management for laptops
@@ -52,9 +52,11 @@
     tlp
   ];
 
-  # Enable laptop mode
+  # Enable laptop mode. mkDefault so the server profile (which wants
+  # powerManagement off and a performance governor) can override it without a
+  # conflicting definition.
   powerManagement = {
-    enable = true;
-    powertop.enable = true;
+    enable = lib.mkDefault true;
+    powertop.enable = lib.mkDefault true;
   };
 }

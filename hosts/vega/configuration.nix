@@ -31,7 +31,8 @@
     enable = true;
     extraPackages = with pkgs; [
       rocmPackages.clr.icd # OpenCL for ROCm
-      amdvlk              # Alternative Vulkan driver
+      # amdvlk was removed from nixpkgs: AMD deprecated it, and RADV (shipped
+      # with Mesa and enabled by default) is its replacement.
       libva               # Video acceleration
     ];
   };

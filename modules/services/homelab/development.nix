@@ -17,7 +17,8 @@ in
     enable = true;
     host = "127.0.0.1";
     port = 11434;
-    acceleration = null;  # CPU-only for Intel N100
+    # `acceleration` was removed; the variant is selected by package instead.
+    package = pkgs.ollama;  # CPU-only build, for the Intel N100
     loadModels = [];
   };
 

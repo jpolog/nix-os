@@ -66,7 +66,9 @@ with lib;
     };
 
     # Security
-    security.unprivilegedUsernsClone.enable = true;
+    # security.unprivilegedUsernsClone was removed; unprivileged user
+    # namespaces (needed by rootless containers) are now a plain sysctl.
+    boot.kernel.sysctl."user.max_user_namespaces" = lib.mkDefault 28633;
     security.sudo.execWheelOnly = true;
 
     # sops-nix secrets

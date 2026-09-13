@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, pkgs, lib, ... }:
 
 {
   # Enable systemd-resolved for robust DNS management
@@ -32,7 +32,9 @@
   # Enable Tailscale service
   services.tailscale = {
     enable = true;
-    useRoutingFeatures = "client";
+    # Baseline for laptops/desktops; the homelab profile raises this to
+    # "server" (subnet router + exit node), so it must be overridable.
+    useRoutingFeatures = lib.mkDefault "client";
     
     # Automatically authenticate using the key from secrets
     authKeyFile = config.sops.secrets.tailscale_key.path;

@@ -31,7 +31,7 @@ with lib;
     home.packages = mkMerge [
       # LaTeX Suite
       (mkIf config.home.profiles.research.latex.enable [
-        pkgs.texlive.combined.scheme-full
+        pkgs.texliveFull
       ])
 
       # Research Tools

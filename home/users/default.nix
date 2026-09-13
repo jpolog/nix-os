@@ -37,7 +37,8 @@ let
   } // extraConfig;
 
 in
-{
+# `rec` so `all` below can inherit the user attributes defined alongside it.
+rec {
   # Export user configurations
   # Usage in flake.nix: home-manager.users = (import ./home/users).all;
   
@@ -121,3 +122,4 @@ in
     inherit jpolo workuser admin;
   };
 
+}

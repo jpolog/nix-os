@@ -14,10 +14,12 @@ in
     # SSH Server
     services.openssh = {
       enable = true;
+      # Baseline defaults only -- mkDefault throughout so the server profile and
+      # the homelab modules can tighten them without a conflicting definition.
       settings = {
-        PermitRootLogin = lib.mkDefault "yes";  # Secure default, but can be overridden
-        PasswordAuthentication = true;
-        PubkeyAuthentication = true;
+        PermitRootLogin = lib.mkDefault "yes";
+        PasswordAuthentication = lib.mkDefault true;
+        PubkeyAuthentication = lib.mkDefault true;
       };
     };
 

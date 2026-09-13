@@ -25,11 +25,14 @@ with lib;
       if config.profiles.desktop.environment == "kde" then "plasma"
       else "hyprland";
 
-    # SDDM packages (only if enabled)
+    # SDDM packages (only if enabled).
+    # nixpkgs removed the libsForQt5.qt5.* aliases (2026-06-05) in favour of
+    # the top-level qt5.* attributes; these are the Qt5 QML modules some SDDM
+    # themes still pull in.
     environment.systemPackages = mkIf config.services.displayManager.sddm.enable (with pkgs; [
-      libsForQt5.qt5.qtgraphicaleffects
-      libsForQt5.qt5.qtsvg
-      libsForQt5.qt5.qtquickcontrols2
+      qt5.qtgraphicaleffects
+      qt5.qtsvg
+      qt5.qtquickcontrols2
     ]);
   };
 }

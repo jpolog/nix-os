@@ -272,15 +272,9 @@ in
       package = pkgs.qemu_kvm;
       runAsRoot = true;
       swtpm.enable = true; # TPM 2.0 emulation for Windows 11
-      ovmf = {
-        enable = true;
-        packages = [
-          (pkgs.OVMFFull.override {
-            secureBoot = true;
-            tpmSupport = true;
-          }).fd
-        ];
-      };
+      # The `ovmf` submodule was removed: every OVMF image shipped with QEMU
+      # (including the Secure Boot + TPM variants this VM needs) is now
+      # registered with libvirt automatically.
     };
   };
 

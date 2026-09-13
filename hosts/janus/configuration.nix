@@ -133,7 +133,8 @@
     gst_all_1.gst-plugins-bad    # HLS, DASH, FLAC, MPEG-TS, H.265...
     gst_all_1.gst-plugins-ugly   # H.264, MP3, MPEG-2, AC3, x264...
     gst_all_1.gst-libav          # ffmpeg-backed: almost all remaining formats
-    gst_all_1.gst-vaapi          # Hardware-accelerated decode via VA-API
+    # gst-vaapi was removed in GStreamer 1.28; VA-API decode now lives in
+    # gst-plugins-bad (already listed above) as the "va" plugin.
 
     # FFmpeg with all codecs (used by VLC, mpv, etc.)
     ffmpeg
@@ -397,7 +398,7 @@
     # These are the unmodified official binaries as published by their authors.
     packages = [
       # AutoFirma — Spanish government digital signature app (official build)
-      { appId = "es.gob.afirma.autofirma"; origin = "flathub"; }
+      { appId = "es.gob.afirma"; origin = "flathub"; }
     ];
 
     # Don't auto-update on every nixos-rebuild switch;

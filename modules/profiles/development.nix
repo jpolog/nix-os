@@ -107,6 +107,7 @@ in
       databases.enable = mkEnableOption "Database tools";
       api.enable = mkEnableOption "API testing tools";
       ai.enable = mkEnableOption "AI development tools (Gemini, Copilot, Goose)";
+      android.enable = mkEnableOption "Android development tools";
     };
   };
 
@@ -142,7 +143,7 @@ in
       # ========================================================================
       (optionals cfg.tools.ai.enable (with pkgs; [
         github-copilot-cli
-        gemini-cli
+        antigravity-cli
         goose-cli
       ])) ++
       # ========================================================================
@@ -238,6 +239,15 @@ in
       (optionals cfg.tools.api.enable (with pkgs; [
         postman
         httpie
+      ])) ++
+      # Android
+      (optionals cfg.tools.android.enable (with pkgs; [
+        android-studio
+        android-tools
+        scrcpy       # Screen mirroring for Android devices
+        jadx         # Dex to Java decompiler
+        apktool      # Reverse engineering tool for Android apps
+        bundletool   # CLI tool to manipulate Android App Bundles
       ]));
       
     # ==========================================================================

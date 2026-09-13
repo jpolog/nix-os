@@ -151,8 +151,12 @@ in
       [60 10000]
     ];
 
-    maxmemory = "256mb";
-    maxmemoryPolicy = "allkeys-lru";
+    # maxmemory / maxmemoryPolicy were folded into the generic `settings`
+    # passthrough; the dedicated options no longer exist.
+    settings = {
+      maxmemory = "256mb";
+      maxmemory-policy = "allkeys-lru";
+    };
   };
 
   # ---------------------------------------------------------------------------

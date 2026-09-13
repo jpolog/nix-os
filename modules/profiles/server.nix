@@ -97,8 +97,9 @@ with lib;
       nixos.enable = false;
     };
     
-    # No GUI packages
-    services.udisks2.enable = false;
+    # No GUI packages. mkDefault: services that legitimately need udisks2
+    # (fwupd, for one) set it to true and would otherwise conflict.
+    services.udisks2.enable = mkDefault false;
     programs.gnupg.agent.pinentryPackage = mkForce pkgs.pinentry-curses;
     
     # Essential server packages only
@@ -524,10 +525,17 @@ with lib;
     # AppArmor security
     security.apparmor.enable = true;
     
-    # Disable unnecessary services
-    services.printing.enable = false;
-    services.avahi.enable = false;
-    sound.enable = false;
-    hardware.pulseaudio.enable = false;
+    # Disable unnecessary services.
+    # Turning the printing *module* off is what matters: it is the thing that
+    # pulls in CUPS, SANE and Avahi (its option defaults to true for desktops).
+    # These are mkDefault so a server that genuinely needs a print queue can
+    # set modules.services.printing.enable = true without hitting a conflicting
+    # definition on services.avahi.enable.
+    modules.services.printing.enable = mkDefault false;
+    services.printing.enable = mkDefault false;
+    services.avahi.enable = mkDefault false;
+    # `sound.enable` and `hardware.pulseaudio` were removed from NixOS; a
+    # headless host simply never enables pipewire/pulse in the first place.
+    services.pipewire.enable = mkDefault false;
   };
 }
