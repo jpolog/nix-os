@@ -49,6 +49,10 @@ with lib;
 
   config = mkIf config.home.profiles.desktop.enable (mkMerge [
     {
+      # Follow HDMI/DisplayPort hotplug with the default audio sink, so plugging
+      # in any monitor with speakers just works (see home/services/hdmi-audio.nix).
+      services.hdmi-audio.enable = true;
+
       # Applications provided by the Desktop Profile
       home.packages =
         with pkgs;
@@ -76,6 +80,7 @@ with lib;
         ++ (optionals (config.home.profiles.desktop.environment == "hyprland") [
           # Hyprland specific desktop tools
           kdePackages.dolphin
+          kdePackages.breeze
           kdePackages.okular
           zathura
           imv
@@ -206,6 +211,18 @@ with lib;
         package = pkgs.bibata-cursors;
         name = "Bibata-Modern-Classic";
         size = 20;
+      };
+
+      # Qt theming: qt6ct is the platform theme (hyprland.nix exports
+      # QT_QPA_PLATFORMTHEME=qt6ct for the session), and its palette is the
+      # colour scheme Noctalia's "qt" template renders. Noctalia's
+      # "kcolorscheme" template additionally feeds ~/.config/kdeglobals, which
+      # is what Dolphin's KDE-specific colour roles read.
+      # See home/hyprland/noctalia.nix.
+      qt = {
+        enable = true;
+        platformTheme.name = "qtct";
+        style.name = "breeze";
       };
 
       # Configure Kitty (power users only; package + enable handled by programs/kitty.nix)

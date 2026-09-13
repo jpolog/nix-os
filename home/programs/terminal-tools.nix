@@ -112,7 +112,11 @@ with lib;
       enableZshIntegration = true;
       shellWrapperName = "yy";
       settings = {
-        manager = {
+        # NOTE: yazi >= 25.x renamed [manager] to [mgr], moved the status-bar
+        # separators into theme.toml, and replaced the shell-style "$@" opener
+        # placeholder with its own %s splatter syntax. %s is already
+        # shell-escaped by yazi, so it must NOT be wrapped in quotes.
+        mgr = {
           show_hidden = false; # Start with hidden files off (like Ranger)
           sort_by = "mtime";
           sort_dir_first = true;
@@ -120,27 +124,22 @@ with lib;
           linemode = "size_mtime";
           ratio = [ 1 3 4 ];
         };
-        status = {
-          separator_open = "";
-          separator_close = "";
-          show_permissions = true;
-        };
         opener = {
           view_image = [
-            { run = ''imv "$@"''; desc = "View Image (imv)"; block = false; }
+            { run = "imv %s"; desc = "View Image (imv)"; block = false; }
           ];
           view_video = [
-            { run = ''mpv "$@"''; desc = "Play Video (mpv)"; block = false; }
+            { run = "mpv %s"; desc = "Play Video (mpv)"; block = false; }
           ];
           edit_text = [
-            { run = ''nvim "$@"''; desc = "Edit Text (nvim)"; block = true; }
+            { run = "nvim %s"; desc = "Edit Text (nvim)"; block = true; }
           ];
           open_pdf = [
-            { run = ''zathura "$@"''; desc = "Open PDF (Zathura)"; block = false; }
-            { run = ''okular "$@"''; desc = "Open PDF (Okular)"; block = false; }
+            { run = "zathura %s"; desc = "Open PDF (Zathura)"; block = false; }
+            { run = "okular %s"; desc = "Open PDF (Okular)"; block = false; }
           ];
           default_open = [
-            { run = ''xdg-open "$@"''; desc = "Open with default application"; block = false; }
+            { run = "xdg-open %s1"; desc = "Open with default application"; block = false; }
           ];
         };
         open = {
@@ -156,8 +155,17 @@ with lib;
           ];
         };
       };
+
+      # Status-bar separators moved out of yazi.toml into theme.toml in yazi 25.x.
+      theme = {
+        status = {
+          sep_left = { open = ""; close = ""; };
+          sep_right = { open = ""; close = ""; };
+        };
+      };
+
       keymap = {
-        manager.prepend_keymap = [
+        mgr.prepend_keymap = [
           # Sorting keybindings (Ranger-like)
           { on = [ "s" "n" ]; run = "sort name"; desc = "Sort by name"; }
           { on = [ "s" "m" ]; run = "sort mtime --reverse"; desc = "Sort by modification time (newest first)"; }
@@ -171,9 +179,8 @@ with lib;
           { on = [ "M" ]; run = "linemode"; desc = "Cycle linemode (size/mtime/permissions)"; }
           
           # External commands
-          { on = [ "e" ]; run = ''shell 'nvim "$@"' --block''; desc = "Edit with nvim"; }
-          { on = [ "C" ]; run = ''shell 'tmux new-window -c "$PWD" -n nvim "nvim ."' --block''; desc = "Open nvim in new tmux window"; }
-          { on = [ "D" ]; run = ''shell 'echo "TMUX is: $TMUX"; sleep 5' --block''; desc = "Debug: Check TMUX environment"; }
+          { on = [ "e" ]; run = "shell --block 'nvim %s'"; desc = "Edit with nvim"; }
+          { on = [ "C" ]; run = ''shell --block 'tmux new-window -c "$PWD" -n nvim "nvim ."' ''; desc = "Open nvim in new tmux window"; }
 
           # Help (standard is '?' or '~')
           { on = [ "?" ]; run = "help"; desc = "Open help/commands list"; }
@@ -187,7 +194,7 @@ with lib;
       function Linemode:size_mtime()
         local time = os.date("%Y-%m-%d %H:%M", math.floor(self._file.cha.mtime or 0))
         local size = self._file:size()
-        local permissions = self._file:permissions()
+        local permissions = self._file.cha:perm()
         return ui.Line(string.format("%s | %s | %s", permissions or "---------", size and ya.readable_size(size) or "-", time))
       end
     '';

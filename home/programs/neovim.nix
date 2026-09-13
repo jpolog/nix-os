@@ -1,8 +1,10 @@
-{ config, pkgs, lib, ... }:
+{ config, pkgs, lib, osConfig ? null, ... }:
 
 # Only active for CLI power users or desktop users with powerUserTools enabled.
 # Regular users (padres/fran/rosa/elena) never see neovim or its LSP toolchain.
 let
+  isAndroidEnabled = if osConfig != null then (osConfig.profiles.development.tools.android.enable or false) else false;
+
   # --- CUSTOM PLUGINS ---
   pathfinder-nvim = pkgs.vimUtils.buildVimPlugin {
     name = "pathfinder-nvim";
@@ -91,6 +93,7 @@ let
     # --- NEW USER REQUESTED PLUGINS ---
     harpoon2
     sniprun
+    vim-tmux-navigator
     obsidian-nvim
     pathfinder-nvim
     
@@ -168,7 +171,10 @@ in {
       git
       curl
       markdownlint-cli2 # Linter used by LazyVim markdown extra (nvim-lint)
-    ];
+    ] ++ (lib.optionals isAndroidEnabled (with pkgs; [
+      jdt-language-server
+      kotlin-language-server
+    ]));
 
     # --- 4. TREESITTER (keep for parser installation) ---
     plugins = [
@@ -274,7 +280,10 @@ in {
           { import = "lazyvim.plugins.extras.lang.rust" },
           { import = "lazyvim.plugins.extras.lang.go" },
           { import = "lazyvim.plugins.extras.lang.python" },
-          
+          ${lib.optionalString isAndroidEnabled ''
+          { import = "lazyvim.plugins.extras.lang.java" },
+          { import = "lazyvim.plugins.extras.lang.kotlin" },
+          ''}
           -- Your custom plugins/overrides
           { import = "plugins" },
         },
@@ -498,12 +507,38 @@ in {
             vim.keymap.set("n", "<leader>a", function() harpoon:list():add() end)
             vim.keymap.set("n", "<C-e>", function() harpoon.ui:toggle_quick_menu(harpoon:list()) end)
 
-            vim.keymap.set("n", "<C-h>", function() harpoon:list():select(1) end)
+            -- <C-h> is owned by vim-tmux-navigator (see tmux.lua); slot 1 lives on <C-y>
+            vim.keymap.set("n", "<C-y>", function() harpoon:list():select(1) end)
             vim.keymap.set("n", "<C-t>", function() harpoon:list():select(2) end)
             vim.keymap.set("n", "<C-n>", function() harpoon:list():select(3) end)
             vim.keymap.set("n", "<C-s>", function() harpoon:list():select(4) end)
           end,
         }
+      }
+    '';
+
+    # Tmux Navigation (replaces the removed lazyvim.plugins.extras.tmux)
+    # Pairs with the vim-tmux-navigator tmux plugin configured in tmux.nix.
+    "nvim/lua/plugins/tmux.lua".text = ''
+      return {
+        {
+          "christoomey/vim-tmux-navigator",
+          lazy = false,
+          cmd = {
+            "TmuxNavigateLeft",
+            "TmuxNavigateDown",
+            "TmuxNavigateUp",
+            "TmuxNavigateRight",
+            "TmuxNavigatePrevious",
+            "TmuxNavigatorProcessList",
+          },
+          keys = {
+            { "<C-h>", "<cmd><C-U>TmuxNavigateLeft<cr>", desc = "Go to Left Window" },
+            { "<C-j>", "<cmd><C-U>TmuxNavigateDown<cr>", desc = "Go to Lower Window" },
+            { "<C-k>", "<cmd><C-U>TmuxNavigateUp<cr>", desc = "Go to Upper Window" },
+            { "<C-l>", "<cmd><C-U>TmuxNavigateRight<cr>", desc = "Go to Right Window" },
+          },
+        },
       }
     '';
 

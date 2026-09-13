@@ -119,43 +119,29 @@ in
         resurrect
         continuum
         yank
+        tmux-which-key # Provides a guide/menu
+        extrakto   # Fuzzy extract text from pane via prefix + tab
+        tmux-fzf   # Manage sessions/windows/panes via fzf (prefix + F)
+        logging    # Save pane history to file via prefix + shift + P
+        tmux-thumbs # Fast copy-paste like Vimium (prefix + space)
+        better-mouse-mode # Smoother mouse scrolling
+        fzf-tmux-url      # Open URLs from pane via fzf (prefix + u)
+        copycat           # Advanced regex searches in copy mode
+        open              # Open highlighted text in system default or editor (o or Ctrl-o)
+        tmux-sessionx     # Ultimate visual session manager with previews (prefix + o)
+        tmux-floax        # Floating scratchpad terminal (prefix + p)
+        vim-tmux-navigator # Seamless Ctrl+h/j/k/l navigation between vim and tmux
+        prefix-highlight  # Visual indicator when prefix is pressed
         {
-          plugin = catppuccin;
-          extraConfig = ''
-            set -g @catppuccin_flavor 'mocha'
-            
-            # Window styling
-            set -g @catppuccin_window_left_separator ""
-            set -g @catppuccin_window_right_separator " "
-            set -g @catppuccin_window_middle_separator " █"
-            set -g @catppuccin_window_number_position "right"
-            
-            set -g @catppuccin_window_default_fill "number"
-            set -g @catppuccin_window_default_text "#W" # Show window name
-            
-            set -g @catppuccin_window_current_fill "number"
-            set -g @catppuccin_window_current_text "#W" # Show window name
-            
-            # Status bar modules
-            set -g @catppuccin_status_modules_right "directory session"
-            set -g @catppuccin_status_left_separator  " "
-            set -g @catppuccin_status_right_separator ""
-            set -g @catppuccin_status_right_separator_inverse "no"
-            set -g @catppuccin_status_fill "icon"
-            set -g @catppuccin_status_connect_separator "no"
-            
-            # Module configurations
-            set -g @catppuccin_directory_text "#{pane_current_path}"
-            set -g @catppuccin_session_text "#S"
-
-            # Re-enforce naming rules within plugin
-            set -g allow-rename off
-            setw -g allow-rename off
-            set -g automatic-rename off
-            setw -g automatic-rename off
-          '';
+          plugin = sidebar;
+          extraConfig = "set -g @sidebar-tree-command 'tree -C'"; # Needs custom binding below to avoid tab conflict
+        }
+        {
+          plugin = fuzzback;
+          extraConfig = "set -g @fuzzback-bind '/'"; # Fuzzy search scrollback (prefix + /)
         }
       ];
+
 
       extraConfig = ''
         # --- Environment & Memory Fixes ---
@@ -163,21 +149,37 @@ in
         set -g @resurrect-capture-pane-contents 'on'
         set -g @continuum-restore 'on'
         set -as terminal-features ",xterm-256color:RGB"
+        
+        # Enable undercurl support (useful for Neovim diagnostics)
+        set -as terminal-overrides ',*:Smulx=\E[4::%p1%dm'
+        set -as terminal-overrides ',*:Setulc=\E[58::2::%p1%{65536}%/%d::%p1%{256}%/%{255}%&%d::%p1%{255}%&%d%;m'
+        
+        # Enable focus events (useful for Neovim autoread)
+        set-option -g focus-events on
 
         # --- Window Management & Naming ---
-        # Strictly disable all automatic renames from ANY source
-        set -g allow-rename off
-        set -g automatic-rename off
-        setw -g allow-rename off
-        setw -g automatic-rename off
-        set -g automatic-rename-format ""
+        # Allow native automatic renaming (can be overridden manually via prefix + ,)
+        set -g automatic-rename on
+        set -g allow-rename on
+        setw -g automatic-rename on
+        setw -g allow-rename on
         
         # Disable terminal emulator title updates (can sometimes trigger renames)
         set -g set-titles off
 
-        # --- Clipboard integration ---
+        # --- Clipboard integration & Vim Copy Mode ---
         set -s set-clipboard on
         bind-key -n C-v run "tmux set-buffer \"$(wl-paste)\"; tmux paste-buffer"
+        
+        # Enter copy mode with Enter
+        bind Enter copy-mode
+        
+        # Vim-style copy mode
+        bind-key -T copy-mode-vi v send-keys -X begin-selection
+        bind-key -T copy-mode-vi C-v send-keys -X rectangle-toggle
+        bind-key -T copy-mode-vi y send-keys -X copy-selection-and-cancel
+        bind-key -T copy-mode-vi H send-keys -X start-of-line
+        bind-key -T copy-mode-vi L send-keys -X end-of-line
 
         # --- Prefix & Navigation ---
         unbind C-b
@@ -186,24 +188,101 @@ in
         bind | split-window -h -c "#{pane_current_path}"
         bind - split-window -v -c "#{pane_current_path}"
         set -s escape-time 0
+        
+        # New Session creation
+        bind C-c new-session
+        
+        # Fast mouse toggle
+        bind m set -g mouse \; display "Mouse Mode: #{?mouse,ON,OFF}"
+        
+        # Vim-style pane navigation
         bind h select-pane -L
         bind j select-pane -D
         bind k select-pane -U
         bind l select-pane -R
-        bind-key -r f run-shell "tmux neww tmux-sessionizer"
         
-        # --- UI & Styling ---
+        # Vim-style pane resizing
+        bind -r H resize-pane -L 5
+        bind -r J resize-pane -D 5
+        bind -r K resize-pane -U 5
+        bind -r L resize-pane -R 5
+        
+        # --- Advanced Window & Pane Management ---
+        # Open current pane scrollback in Neovim (temporary buffer)
+        bind-key e new-window -n "scrollback" 'tmux capture-pane -p -S - -t #{pane_id} > /tmp/tmux-scrollback-#{pane_id}.txt && nvim -c "set buftype=nofile" -c "normal G" /tmp/tmux-scrollback-#{pane_id}.txt && rm /tmp/tmux-scrollback-#{pane_id}.txt'
+        
+        bind c new-window -c "#{pane_current_path}"
+        bind b break-pane
+        bind j command-prompt -p "join pane from:" "join-pane -s '%%'"
+        bind S set-window-option synchronize-panes \; display-message "Synchronize-panes #{?pane_synchronized,on,off}"
+        bind > swap-pane -D
+        bind < swap-pane -U
+        
+        # Shift arrow to switch windows
+        bind -n S-Left  previous-window
+        bind -n S-Right next-window
+        
+        # Alt arrow to swap windows
+        bind -n M-Left swap-window -t -1\; select-window -t -1
+        bind -n M-Right swap-window -t +1\; select-window -t +1
+
+        # Popups for custom scripts
+        bind-key -r f display-popup -E -w 70% -h 70% "tmux-sessionizer"
+        bind-key -r K display-popup -E -w 50% -h 50% "tmux-killer"
+        
+        # Quick reload
+        bind r source-file ~/.config/tmux/tmux.conf \; display "Reloaded tmux config!"
+        
+        # --- Pane Renaming & Borders ---
+        bind-key T command-prompt -p "Rename Pane: " -I "#{pane_title}" "select-pane -T '%%'"
+        
+        # --- UI & Styling (Pro Minimalist) ---
+        # Colours below are the Catppuccin Mocha fallback; Noctalia overrides
+        # them at the end of this file when its shell theme is applied.
         set -g base-index 1
+        bind-key 0 select-window -t :=10  # Make prefix+0 select window 10
         setw -g pane-base-index 1
         set -g renumber-windows on
         set -g status-position top
         
-        # Pane borders
+        # QoL Settings
+        set -g display-time 4000
+        set -g status-interval 1
+        setw -g monitor-activity on
+        set -g visual-activity off
+        
+        # Pane borders (Mocha palette)
         set -g pane-border-style fg=#313244
-        set -g pane-active-border-style fg=#89b4fa
+        set -g pane-active-border-style fg=#cba6f7
         
         # Message style
-        set -g message-style bg=#1e1e2e,fg=#cdd6f4
+        set -g message-style bg=#1e1e2e,fg=#cba6f7,bold
+        
+        # Status Bar Design
+        set -g status-bg default
+        set -g status-style bg=default
+        set -g status-justify left
+        set -g status-left-length 90
+        set -g status-right-length 90
+        
+        # Left status: Just the Session name
+        set -g status-left "#[fg=#1e1e2e,bg=#cba6f7,bold]  #S #[bg=default] "
+        
+        # Right status: Just the Prefix Highlight indicator
+        set -g status-right "#{prefix_highlight} "
+        # Configure Sidebar keys (override defaults to avoid conflict with extrakto)
+        set -g @sidebar-tree 'B'
+        set -g @sidebar-tree-focus 'C-b'
+        # Window status
+        setw -g window-status-format "#[fg=#6c7086,bg=default] #I:#W "
+        setw -g window-status-current-format "#[fg=#cba6f7,bold,bg=default]  #I:#W "
+
+        # --- Palette sync with the Noctalia shell ---
+        # Rendered by the "tmux" user template declared in home/hyprland/noctalia.nix
+        # and re-sourced by its post_hook whenever the shell theme changes.
+        # Sourced last so it wins over the Catppuccin fallback above; -q keeps
+        # tmux quiet on hosts where Noctalia has not rendered it (yet).
+        source-file -q ~/.config/tmux/themes/noctalia.conf
       '';
     };
 

@@ -112,6 +112,7 @@
         "https://nixpkgs-python.cachix.org"
         "https://nix-community.cachix.org"
         "https://noctalia.cachix.org"
+        "https://quickshell.cachix.org"
       ];
       trusted-public-keys = [
         "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
@@ -120,6 +121,7 @@
         "nixpkgs-python.cachix.org-1:hxjI7pINPn9njGHQxRXUwQ+ZxXqO0mZ59x2uTfRc2h0="
         "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
         "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
+        "quickshell.cachix.org-1:vBm3s5tZThc5KDLj6zhHVCMp8wX/AZJwle9wqdi81ts="
       ];
       trusted-users = [ "root" "@wheel" ];
       auto-optimise-store = true;
@@ -176,6 +178,7 @@
     nodejs.enable = true;
     rust.enable = false;
     go.enable = false;
+    java.enable = true;
   };
 
   profiles.development.tools = {
@@ -183,6 +186,7 @@
     cloud.enable = false;
     kubernetes.enable = false;
     ai.enable = true;
+    android.enable = true;
   };
 
   # ============================================================================
@@ -207,6 +211,7 @@
       "input" # input devices
       "power" # power management
       "docker" # docker daemon (when development profile enabled)
+      "nordvpn" # official nordvpn client access
     ];
     shell = pkgs.zsh;
   };
@@ -442,6 +447,11 @@
   # System Services
   # ============================================================================
 
+  # Opt-in "server mode": `server-mode on` blocks idle suspend so ares stays
+  # reachable over SSH (screen still blanks and the session still locks). Off by
+  # default; the choice is stored in /var/lib/server-mode and survives reboots.
+  modules.system.serverMode.enable = true;
+
   # Disable sleep on lid close for remote access
   services.logind.settings.Login = {
     HandleLidSwitch = "ignore";
@@ -455,20 +465,59 @@
   # Enable Syncthing for jpolo
   services.syncthing-jpolo.enable = true;
 
+  # Enable official NordVPN daemon
+  services.nordvpn.enable = true;
+
+  # Declarative SOPS login for NordVPN
+  sops.secrets.nordvpn_token = {};
+  systemd.services.nordvpn-autologin = {
+    description = "Auto-login to NordVPN using token from SOPS";
+    after = [ "nordvpnd.service" "sops-nix.service" ];
+    wants = [ "nordvpnd.service" ];
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      Environment = "HOME=/root";
+    };
+    script = ''
+      # Give daemon a few seconds to fully initialize
+      sleep 3 
+      
+      # Check if already logged in (account command returns user details)
+      if ${pkgs.nordvpn}/bin/nordvpn account | grep -q "Email Address"; then
+        echo "Already logged into NordVPN."
+        exit 0
+      fi
+
+      TOKEN_FILE="${config.sops.secrets.nordvpn_token.path}"
+      if [ -f "$TOKEN_FILE" ]; then
+        echo "Logging into NordVPN..."
+        TOKEN=$(cat "$TOKEN_FILE")
+        ${pkgs.nordvpn}/bin/nordvpn login --token "$TOKEN" || true
+      else
+        echo "Token file not found at $TOKEN_FILE"
+      fi
+    '';
+  };
+
   # Enable Plex Client firewall rules for downloads/sync
   services.plex-client.enable = true;
 
-  # Enable Sunshine for Remote Streaming
+  # Sunshine for remote streaming. autoStart = false keeps it out of the
+  # graphical-session boot path; start it on demand with
+  #   systemctl --user start sunshine
   services.sunshine = {
     enable = true;
-    autoStart = true;
+    autoStart = false;
     capSysAdmin = true;
     openFirewall = true;
   };
 
-  # Udev rule for Moonlight Keyboard Passthrough
+  # Udev rules for Moonlight Keyboard Passthrough and Pebble K380s
   services.udev.extraRules = ''
     KERNEL=="event*", SUBSYSTEM=="input", ATTRS{name}=="Keyboard passthrough", SYMLINK+="input/by-id/moonlight-keyboard"
+    KERNEL=="event*", SUBSYSTEM=="input", ATTRS{name}=="Pebble K380s", SYMLINK+="input/by-id/pebble-keyboard"
   '';
 
   # KMonad Keyboard Configuration
@@ -674,7 +723,20 @@
           device = "/dev/input/by-id/moonlight-keyboard";
           config = mkStandardConfig "/dev/input/by-id/moonlight-keyboard";
         };
+        "pebble-keyboard" = {
+          device = "/dev/input/by-id/pebble-keyboard";
+          config = mkStandardConfig "/dev/input/by-id/pebble-keyboard";
+        };
       };
+  };
+
+  systemd.services."kmonad-moonlight-keyboard" = {
+    wantedBy = lib.mkForce [];
+    unitConfig.ConditionPathExists = "/dev/input/by-id/moonlight-keyboard";
+  };
+  systemd.services."kmonad-pebble-keyboard" = {
+    wantedBy = lib.mkForce [];
+    unitConfig.ConditionPathExists = "/dev/input/by-id/pebble-keyboard";
   };
 
   # OpenSSH - Configuration inherited from modules/system/ssh.nix
@@ -702,6 +764,42 @@
   zramSwap.enable = true;
 
   # ============================================================================
+  # Spanish Government Certificate Tools
+  # ============================================================================
+
+  programs.configuradorfnmt.enable = true;
+  programs.dnieremote.enable = true;
+  programs.dnieremote.openFirewall = true;
+  services.pcscd.enable = true;
+  # ============================================================================
+  # Flatpak — for apps not in nixpkgs (e.g. official gov binaries)
+  # Managed declaratively via nix-flatpak (github:gmodena/nix-flatpak).
+  # ============================================================================
+
+  services.flatpak = {
+    enable = true;
+
+    # Add Flathub as the package source
+    remotes = [
+      {
+        name     = "flathub";
+        location = "https://dl.flathub.org/repo/flathub.flatpakrepo";
+      }
+    ];
+
+    # Packages installed system-wide (available to all users).
+    # These are the unmodified official binaries as published by their authors.
+    packages = [
+      # AutoFirma — Spanish government digital signature app (official build)
+      { appId = "es.gob.afirma"; origin = "flathub"; }
+    ];
+
+    # Don't auto-update on every nixos-rebuild switch;
+    # update manually with: flatpak update
+    update.onActivation = false;
+  };
+
+  # ============================================================================
   # System Packages
   # ============================================================================
 
@@ -713,112 +811,129 @@
     brightnessctl
     desktop-file-utils
     shared-mime-info
-    wgnord
-    (writeShellScriptBin "nordvpn" ''
-      set -euo pipefail
-
-      usage() {
-        cat <<'EOF'
-Usage: nordvpn <command> [args]
-  login <token>        Login using NordVPN access token
-  connect <country>    Connect to a country (example: spain)
-  disconnect           Disconnect VPN
-  account              Show account information
-  help                 Show this help
-EOF
-      }
-
-      cmd="''${1:-help}"
-      case "$cmd" in
-        login)
-          token="''${2:-}"
-          if [ -z "$token" ]; then
-            echo "Missing token. Usage: nordvpn login <token>" >&2
-            exit 1
-          fi
-          exec ${wgnord}/bin/wgnord l "$token"
-          ;;
-        connect)
-          country="''${2:-}"
-          if [ -z "$country" ]; then
-            echo "Missing country. Usage: nordvpn connect <country>" >&2
-            exit 1
-          fi
-          exec sudo ${wgnord}/bin/wgnord c "$country"
-          ;;
-        disconnect)
-          exec sudo ${wgnord}/bin/wgnord d
-          ;;
-        account|status)
-          exec ${wgnord}/bin/wgnord a
-          ;;
-        help|-h|--help)
-          usage
-          ;;
-        *)
-          echo "Unknown command: $cmd" >&2
-          usage
-          exit 1
-          ;;
-      esac
-    '')
+    # Sunshine streams a virtual output so the laptop panel can stay dark.
+    #
+    # Three things had to be got right here:
+    #   * Sunshine's wlgrab picks a monitor itself when output_name is unset, and
+    #     it will happily pick a physical one - which, with the screen blanked,
+    #     streams black. So *every* enabled physical output is disabled for the
+    #     duration, not just eDP-1, leaving the headless output as the only
+    #     candidate. Which outputs were on is recorded so they can be restored.
+    #   * `hl.monitor({ output = ..., mode = 'preferred' })` does NOT clear a
+    #     previously set disabled flag in Hyprland 0.56. Re-enabling needs an
+    #     explicit `disabled = false`, or the panel stays dark after the session.
+    #   * `hyprctl dispatch "<lua expr>"` is fine (it wraps the argument in
+    #     `return hl.dispatch(...)`); it is the old `dispatch dpms off` shorthand
+    #     that is a Lua syntax error now.
     (writeShellScriptBin "sunshine-headless-connect" ''
       set -euo pipefail
 
       export HYPRLAND_INSTANCE_SIGNATURE=$(systemctl --user show-environment | grep '^HYPRLAND_INSTANCE_SIGNATURE=' | cut -d= -f2-)
       export WAYLAND_DISPLAY=$(systemctl --user show-environment | grep '^WAYLAND_DISPLAY=' | cut -d= -f2-)
-      
-      # 1. Create the headless output
-      hyprctl output create headless || true
-      
-      # Wait briefly to ensure Hyprland creates the monitor
-      sleep 1
-      
-      # 2. Get the name of the new headless monitor (usually HEADLESS-1)
+
+      state_dir="''${XDG_RUNTIME_DIR:-/tmp}/sunshine-headless"
+      mkdir -p "$state_dir"
+
+      # Remember which physical outputs are on, so disconnect can restore exactly
+      # those and nothing else.
+      hyprctl monitors all -j \
+        | jq -r '.[] | select((.name | startswith("HEADLESS")) or (.name | startswith("FALLBACK")) | not) | select(.disabled == false) | .name' \
+        > "$state_dir/outputs"
+
+      # Reuse an existing virtual output rather than stacking a second one on top
+      # of it - `display-power off` leaves one behind on purpose, so the shell has
+      # somewhere to live while the panels are dark.
       HEADLESS_MON=$(hyprctl monitors all -j | jq -r '.[] | select(.name | startswith("HEADLESS")) | .name' | head -n 1)
-      
+      if [ -z "$HEADLESS_MON" ]; then
+        hyprctl output create headless || true
+        sleep 1
+        HEADLESS_MON=$(hyprctl monitors all -j | jq -r '.[] | select(.name | startswith("HEADLESS")) | .name' | head -n 1)
+      fi
       if [ -z "$HEADLESS_MON" ]; then
           echo "Could not find headless monitor." >&2
           exit 1
       fi
-      
-      # Match the headless monitor resolution to the Moonlight client (e.g. iPad)
+
+      # Match the headless output to the Moonlight client (e.g. iPad).
       if [ -n "''${SUNSHINE_CLIENT_WIDTH:-}" ] && [ -n "''${SUNSHINE_CLIENT_HEIGHT:-}" ] && [ -n "''${SUNSHINE_CLIENT_FPS:-}" ]; then
           MODE="''${SUNSHINE_CLIENT_WIDTH}x''${SUNSHINE_CLIENT_HEIGHT}@''${SUNSHINE_CLIENT_FPS}"
-          hyprctl eval "hl.monitor({ output = '$HEADLESS_MON', mode = '$MODE', position = 'auto', scale = 1.5 })"
+          hyprctl eval "hl.monitor({ output = '$HEADLESS_MON', mode = '$MODE', position = 'auto', scale = 1 })"
       fi
-      
-      # 3. Move all workspaces from eDP-1 to the new headless monitor
-      for ws in $(hyprctl workspaces -j | jq -r '.[] | select(.monitor == "eDP-1") | .id'); do
-          hyprctl dispatch "hl.dsp.workspace.move({ workspace = $ws, monitor = \"$HEADLESS_MON\" })"
-      done
-      
-      # 4. Disable the physical laptop display
-      hyprctl eval "hl.monitor({ output = 'eDP-1', disabled = true })"
+
+      # Move every workspace off the physical outputs onto the headless one.
+      while read -r out; do
+          [ -n "$out" ] || continue
+          for ws in $(hyprctl workspaces -j | jq -r --arg m "$out" '.[] | select(.monitor == $m) | .id'); do
+              hyprctl dispatch "hl.dsp.workspace.move({ workspace = $ws, monitor = \"$HEADLESS_MON\" })"
+          done
+      done < "$state_dir/outputs"
+
+      # Now dark: the only output left is the one being streamed.
+      while read -r out; do
+          [ -n "$out" ] || continue
+          hyprctl eval "hl.monitor({ output = '$out', disabled = true })"
+      done < "$state_dir/outputs"
     '')
     (writeShellScriptBin "sunshine-headless-disconnect" ''
       set -euo pipefail
 
       export HYPRLAND_INSTANCE_SIGNATURE=$(systemctl --user show-environment | grep '^HYPRLAND_INSTANCE_SIGNATURE=' | cut -d= -f2-)
       export WAYLAND_DISPLAY=$(systemctl --user show-environment | grep '^WAYLAND_DISPLAY=' | cut -d= -f2-)
-      
-      # 1. Re-enable the physical laptop display
-      hyprctl eval "hl.monitor({ output = 'eDP-1', mode = 'preferred', position = 'auto', scale = 1 })"
-      
-      sleep 1
-      
-      # 2. Find the headless monitor
+
+      state_dir="''${XDG_RUNTIME_DIR:-/tmp}/sunshine-headless"
+
+      # Restore whatever was on before the session. Fall back to eDP-1 if the
+      # record is missing, so a crashed connect cannot leave a headless laptop.
+      outputs=$(cat "$state_dir/outputs" 2>/dev/null || true)
+      [ -n "$outputs" ] || outputs="eDP-1"
+
+      enabled() {
+        hyprctl monitors all -j \
+          | jq -e --arg m "$1" 'any(.[]; .name == $m and (.disabled | not))' >/dev/null 2>&1
+      }
+
+      # `hl.monitor` reports "ok" whether or not the output actually came back, and
+      # a re-enable issued while every output is off does not always stick. So
+      # assert the result and retry rather than trusting the return.
+      restore() {
+        local out="$1" i
+        for i in 1 2 3 4 5; do
+          hyprctl eval "hl.monitor({ output = '$out', disabled = false, mode = 'preferred', position = 'auto', scale = 1 })" >/dev/null 2>&1 || true
+          sleep 0.5
+          if enabled "$out"; then return 0; fi
+        done
+        return 1
+      }
+
+      FIRST=""
+      for out in $outputs; do
+          if restore "$out"; then
+            [ -n "$FIRST" ] || FIRST="$out"
+          else
+            echo "could not re-enable $out" >&2
+          fi
+      done
+
       HEADLESS_MON=$(hyprctl monitors all -j | jq -r '.[] | select(.name | startswith("HEADLESS")) | .name' | head -n 1)
-      
-      if [ -n "$HEADLESS_MON" ]; then
-          # 3. Move all workspaces back to eDP-1
-          for ws in $(hyprctl workspaces -j | jq -r ".[] | select(.monitor == \"$HEADLESS_MON\") | .id"); do
-              hyprctl dispatch "hl.dsp.workspace.move({ workspace = $ws, monitor = \"eDP-1\" })"
+      if [ -n "$HEADLESS_MON" ] && [ -n "$FIRST" ]; then
+          for ws in $(hyprctl workspaces -j | jq -r --arg m "$HEADLESS_MON" '.[] | select(.monitor == $m) | .id'); do
+              hyprctl dispatch "hl.dsp.workspace.move({ workspace = $ws, monitor = \"$FIRST\" })"
           done
-          
-          # 4. Remove the headless output
-          hyprctl output remove "$HEADLESS_MON" || true
       fi
+      [ -z "$HEADLESS_MON" ] || hyprctl output remove "$HEADLESS_MON" || true
+
+      # Last-resort safety net: never leave the machine with no usable output.
+      # Without this a failed restore means a black laptop with nothing to type on.
+      if ! hyprctl monitors all -j | jq -e 'any(.[]; (.name | startswith("HEADLESS") or startswith("FALLBACK") | not) and (.disabled | not))' >/dev/null 2>&1; then
+          echo "no physical output came back; forcing eDP-1" >&2
+          restore "eDP-1" || true
+      fi
+
+      rm -f "$state_dir/outputs"
+
+      # Leave the screen off; a keypress or the trackpad brings it back.
+      sleep 2
+      hyprctl dispatch 'hl.dsp.dpms("off")'
     '')
   ];
 
@@ -827,9 +942,16 @@ EOF
   # ============================================================================
 
   programs.zsh.enable = true;
+  programs.zsh.interactiveShellInit = ''
+    # Auto-start or attach to tmux over SSH
+    if [ -n "$PS1" ] && [ -z "$TMUX" ] && [ -n "$SSH_CONNECTION" ]; then
+      exec tmux new-session -A -s ssh
+    fi
+  '';
 
   # Allow unfree packages (system-wide)
   nixpkgs.config.allowUnfree = true;
+  nixpkgs.config.android_sdk.accept_license = true;
 
   # Permit insecure packages (required by some applications)
   nixpkgs.config.permittedInsecurePackages = [

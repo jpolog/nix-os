@@ -44,31 +44,209 @@ with lib;
 
           (pkgs.writeShellScriptBin "toggle-transparency" ''
             ACTIVE_OPACITY=$(${pkgs.hyprland}/bin/hyprctl getoption decoration:active_opacity | ${pkgs.gawk}/bin/awk '/float/ {print $2}')
-            IS_OPAQUE=$(${pkgs.gawk}/bin/awk -v active_opacity="$ACTIVE_OPACITY" 'BEGIN {print (active_opacity >= 1.0)}')
-            if [ "$IS_OPAQUE" = "1" ]; then
-              if [ -f /tmp/hypr_opacity_active ]; then
-                read -r PREV_ACTIVE < /tmp/hypr_opacity_active
-                read -r PREV_INACTIVE < /tmp/hypr_opacity_inactive
-              else
-                PREV_ACTIVE=0.9
-                PREV_INACTIVE=0.8
-              fi
-              ${pkgs.hyprland}/bin/hyprctl eval "hl.config({ decoration = { active_opacity = $PREV_ACTIVE, inactive_opacity = $PREV_INACTIVE } })"
+            
+            STATE=$(${pkgs.gawk}/bin/awk -v active_opacity="$ACTIVE_OPACITY" '
+              BEGIN {
+                if (active_opacity >= 0.99) print "FULL"
+                else if (active_opacity >= 0.85) print "NORMAL"
+                else print "HIGH"
+              }
+            ')
+            
+            if [ "$STATE" = "FULL" ]; then
+              # Go to normal transparency (Good for working)
+              ${pkgs.hyprland}/bin/hyprctl eval "hl.config({ decoration = { active_opacity = 0.9, inactive_opacity = 0.8 } })"
+            elif [ "$STATE" = "NORMAL" ]; then
+              # Go to high transparency (See wallpaper clearly)
+              ${pkgs.hyprland}/bin/hyprctl eval "hl.config({ decoration = { active_opacity = 0.6, inactive_opacity = 0.5 } })"
             else
-              INACTIVE_OPACITY=$(${pkgs.hyprland}/bin/hyprctl getoption decoration:inactive_opacity | ${pkgs.gawk}/bin/awk '/float/ {print $2}')
-              echo "$ACTIVE_OPACITY" > /tmp/hypr_opacity_active
-              echo "$INACTIVE_OPACITY" > /tmp/hypr_opacity_inactive
+              # Go back to full opacity
               ${pkgs.hyprland}/bin/hyprctl eval "hl.config({ decoration = { active_opacity = 1.0, inactive_opacity = 1.0 } })"
             fi
           '')
 
+          # A durable screen-off, for leaving the machine running unattended with
+          # the lid open (better airflow) and the panel genuinely powered down.
+          #
+          # `dpms off` is not enough for that: any input wakes it, and Sunshine's
+          # virtual input counts. Disabling the output survives input. Which
+          # outputs were on is recorded so `display-power on` restores exactly
+          # those, the same contract the Sunshine prep scripts use.
+          (pkgs.writeShellScriptBin "display-power" ''
+            state_dir="''${XDG_RUNTIME_DIR:-/tmp}/display-power"
+            mkdir -p "$state_dir"
+            HYPRCTL=${pkgs.hyprland}/bin/hyprctl
+            JQ=${pkgs.jq}/bin/jq
+
+            physical() {
+              $HYPRCTL monitors all -j \
+                | $JQ -r '.[] | select((.name | startswith("HEADLESS")) or (.name | startswith("FALLBACK")) | not) | select(.disabled | not) | .name'
+            }
+
+            headless() {
+              $HYPRCTL monitors all -j | $JQ -r '.[] | select(.name | startswith("HEADLESS")) | .name' | head -n 1
+            }
+
+            case "''${1:-off}" in
+              off)
+                physical > "$state_dir/outputs"
+                if [ ! -s "$state_dir/outputs" ]; then
+                  echo "no enabled physical output; nothing to turn off"
+                  exit 0
+                fi
+
+                # Leaving Hyprland with zero outputs is not survivable for the
+                # shell: it synthesises a FALLBACK output, and Noctalia tears down
+                # its Wayland connection and exits when its surfaces are moved onto
+                # it. So give the session a virtual output to live on first. It is
+                # also the one Sunshine will stream, resized to the client.
+                rm -f "$state_dir/headless-created"
+                if [ -z "$(headless)" ]; then
+                  $HYPRCTL output create headless >/dev/null
+                  sleep 1
+                  HL=$(headless)
+                  if [ -z "$HL" ]; then
+                    echo "could not create a virtual output; refusing to go dark" >&2
+                    exit 1
+                  fi
+                  $HYPRCTL eval "hl.monitor({ output = '$HL', mode = '1920x1080@60', position = 'auto', scale = 1 })" >/dev/null
+                  : > "$state_dir/headless-created"
+                  echo "created virtual output $HL for the session to live on"
+                fi
+
+                while read -r out; do
+                  [ -n "$out" ] || continue
+                  $HYPRCTL eval "hl.monitor({ output = '$out', disabled = true })" >/dev/null
+                  echo "powered down $out"
+                done < "$state_dir/outputs"
+                ;;
+              on)
+                outputs=$(cat "$state_dir/outputs" 2>/dev/null || true)
+                [ -n "$outputs" ] || outputs="eDP-1"
+                for out in $outputs; do
+                  # `disabled = false` is required; omitting it leaves it off.
+                  for i in 1 2 3 4 5; do
+                    $HYPRCTL eval "hl.monitor({ output = '$out', disabled = false, mode = 'preferred', position = 'auto', scale = 1 })" >/dev/null 2>&1 || true
+                    sleep 0.5
+                    if $HYPRCTL monitors all -j | $JQ -e --arg m "$out" 'any(.[]; .name == $m and (.disabled | not))' >/dev/null 2>&1; then
+                      echo "restored $out"; break
+                    fi
+                  done
+                done
+                # Drop the virtual output again, but only if this script made it -
+                # one created by Sunshine belongs to a live stream.
+                if [ -e "$state_dir/headless-created" ]; then
+                  HL=$(headless)
+                  if [ -n "$HL" ]; then
+                    for ws in $($HYPRCTL workspaces -j | $JQ -r --arg m "$HL" '.[] | select(.monitor == $m) | .id'); do
+                      $HYPRCTL dispatch "hl.dsp.workspace.move({ workspace = $ws, monitor = \"$(echo "$outputs" | head -n1)\" })" >/dev/null
+                    done
+                    $HYPRCTL output remove "$HL" >/dev/null || true
+                  fi
+                  rm -f "$state_dir/headless-created"
+                fi
+                rm -f "$state_dir/outputs"
+                $HYPRCTL dispatch "hl.dsp.dpms('on')" >/dev/null 2>&1 || true
+                ;;
+              status)
+                echo "enabled physical outputs: $(physical | tr '\n' ' ')"
+                ;;
+              *)
+                echo "usage: display-power {off|on|status}" >&2; exit 2 ;;
+            esac
+          '')
+
+          # Lid handling. Hyprland has no lid rule by default and logind is set to
+          # ignore the switch (so the host stays reachable), which together mean a
+          # closed lid leaves eDP-1 powered: backlight burning behind a shut lid,
+          # with its heat trapped against the keyboard.
+          #
+          # Both switch binds call this, and it reads the real lid state from ACPI
+          # rather than trusting which edge fired, so the polarity cannot be wrong.
+          # It defers entirely to a live Sunshine session: that session already
+          # owns the display layout, and re-enabling a physical output mid-stream
+          # would hand wlgrab a monitor that is blanked.
+          (pkgs.writeShellScriptBin "lid-display" ''
+            streaming() {
+              ${pkgs.hyprland}/bin/hyprctl monitors all -j 2>/dev/null \
+                | ${pkgs.jq}/bin/jq -e '
+                    any(.[]; .name | startswith("HEADLESS"))
+                    and (any(.[]; (.name | startswith("HEADLESS") | not) and (.disabled | not)) | not)' >/dev/null 2>&1
+            }
+
+            if streaming; then
+              echo "a Moonlight client is connected; leaving the display layout alone"
+              exit 0
+            fi
+
+            STATE=$(cat /proc/acpi/button/lid/*/state 2>/dev/null | ${pkgs.gawk}/bin/awk '{print $2; exit}')
+
+            if [ "$STATE" = "closed" ]; then
+              ${pkgs.hyprland}/bin/hyprctl eval "hl.monitor({ output = 'eDP-1', disabled = true })"
+            else
+              # `disabled = false` is required; omitting it leaves the output off.
+              for i in 1 2 3 4 5; do
+                ${pkgs.hyprland}/bin/hyprctl eval "hl.monitor({ output = 'eDP-1', disabled = false, mode = 'preferred', position = 'auto', scale = 1 })" >/dev/null 2>&1 || true
+                sleep 0.5
+                if ${pkgs.hyprland}/bin/hyprctl monitors all -j \
+                     | ${pkgs.jq}/bin/jq -e 'any(.[]; .name == "eDP-1" and (.disabled | not))' >/dev/null 2>&1; then
+                  break
+                fi
+              done
+              ${pkgs.hyprland}/bin/hyprctl eval "hl.dispatch(hl.dsp.dpms('on'))" >/dev/null 2>&1 || true
+            fi
+          '')
+
+          # Super+G: focus the Gemini app window, or start it. The window comes
+          # from the dedicated `webapps` Firefox profile, so it carries the
+          # app_id `firefox-webapp` rather than `firefox` (set via
+          # MOZ_APP_REMOTINGNAME - Firefox ignores --class on Wayland). Matching
+          # on title as well keeps this correct once other app windows exist,
+          # since they all share that one app_id.
+          (pkgs.writeShellScriptBin "focus-gemini" ''
+            ADDR=$(${pkgs.hyprland}/bin/hyprctl clients -j \
+              | ${pkgs.jq}/bin/jq -r '[.[] | select(.class == "firefox-webapp" and (.title | test("Gemini"; "i")))] | sort_by(.focusHistoryID) | .[0].address')
+
+            if [ "$ADDR" != "null" ] && [ -n "$ADDR" ]; then
+              ${pkgs.hyprland}/bin/hyprctl eval "hl.dispatch(hl.dsp.focus({ window = 'address:$ADDR' }))"
+            else
+              gemini &
+            fi
+          '')
+
+          # Super+O: focus the running Obsidian window, or start Obsidian on the
+          # PhD vault only. The obsidian://open URI stops Obsidian from
+          # restoring every vault marked "open" in obsidian.json.
           (pkgs.writeShellScriptBin "focus-obsidian" ''
+            VAULT="phd"
+
             ADDR=$(${pkgs.hyprland}/bin/hyprctl clients -j | ${pkgs.jq}/bin/jq -r '[.[] | select(.class == "obsidian")] | sort_by(.focusHistoryID) | .[0].address')
 
             if [ "$ADDR" != "null" ] && [ -n "$ADDR" ]; then
-               ${pkgs.hyprland}/bin/hyprctl eval "hl.dispatch(hl.dsp.focuswindow('address:$ADDR'))"
+              ${pkgs.hyprland}/bin/hyprctl eval "hl.dispatch(hl.dsp.focus({ window = 'address:$ADDR' }))"
             else
-               obsidian
+              ${pkgs.hyprland}/bin/hyprctl eval "hl.dispatch(hl.dsp.focus({ workspace = 10 }))"
+              obsidian "obsidian://open?vault=$VAULT" &
+            fi
+          '')
+
+          # Super+M: toggle the scrolling layout between "fit the focused column
+          # into view" (focus_fit_method = 1) and "keep the focused column
+          # centred" (focus_fit_method = 0), then re-apply it to the current
+          # window so the toggle takes effect immediately.
+          (pkgs.writeShellScriptBin "toggle-column-center" ''
+            METHOD=$(${pkgs.hyprland}/bin/hyprctl getoption scrolling:focus_fit_method -j | ${pkgs.jq}/bin/jq -r '.int')
+
+            if [ "$METHOD" = "1" ]; then
+              ${pkgs.hyprland}/bin/hyprctl eval "hl.config({ scrolling = { focus_fit_method = 0 } })" >/dev/null
+              ${pkgs.hyprland}/bin/hyprctl eval "hl.dispatch(hl.dsp.layout('center'))" >/dev/null
+              ${pkgs.libnotify}/bin/notify-send -t 1500 -h string:x-canonical-private-synchronous:hypr-center \
+                "Scrolling layout" "Centered column: ON"
+            else
+              ${pkgs.hyprland}/bin/hyprctl eval "hl.config({ scrolling = { focus_fit_method = 1 } })" >/dev/null
+              ${pkgs.hyprland}/bin/hyprctl eval "hl.dispatch(hl.dsp.layout('fit_into_view'))" >/dev/null
+              ${pkgs.libnotify}/bin/notify-send -t 1500 -h string:x-canonical-private-synchronous:hypr-center \
+                "Scrolling layout" "Centered column: OFF"
             fi
           '')
 
@@ -118,6 +296,7 @@ with lib;
           enable = true;
           package = null;
           configType = "lua";
+          plugins = [];
 
           # Prevent other modules from injecting settings that generate invalid Lua
           # (e.g. hl.exec-once with hyphens, hl.input which doesn't exist).
@@ -339,6 +518,21 @@ with lib;
             hl.on("window.move_to_workspace", adjust_column_width)
             hl.on("workspace.active", adjust_column_width)
 
+            -- Toggle scrolling direction globally or per workspace
+            local ws_direction = {}
+            local function toggle_ws_direction()
+              local ws = hl.get_active_workspace()
+              if not ws then return end
+              local id = ws.id
+              if ws_direction[id] == "down" then
+                ws_direction[id] = "right"
+              else
+                ws_direction[id] = "down"
+              end
+              hl.config({ scrolling = { direction = ws_direction[id] } })
+            end
+
+
             -- Bindings
             local dsp = hl.dsp
 
@@ -351,18 +545,19 @@ with lib;
             hl.bind(mainMod .. " + D",        dsp.exec_cmd(terminal .. " -e lazydocker"))
             hl.bind(mainMod .. " + SHIFT + T", dsp.exec_cmd(terminal .. " -e btop"))
             hl.bind(mainMod .. " + O",        dsp.exec_cmd("focus-obsidian"))
-            hl.bind(mainMod .. " + A",        dsp.exec_cmd("gtk-launch perplexity"))
 
             -- Web Apps
             hl.bind(mainMod .. " + SHIFT + E", dsp.exec_cmd("gtk-launch outlook"))
+            hl.bind(mainMod .. " + G",        dsp.exec_cmd("focus-gemini"))
             hl.bind(mainMod .. " + SHIFT + G", dsp.exec_cmd("gtk-launch github"))
 
             -- Menus
+            -- Noctalia 5 replaced "noctalia ipc call <obj> <method>" with "noctalia msg <command>".
             hl.bind(mainMod .. " + space",     dsp.exec_cmd("walker-launcher"))
-            hl.bind(mainMod .. " + N",         dsp.exec_cmd("noctalia ipc call controlCenter toggle"))
+            hl.bind(mainMod .. " + N",         dsp.exec_cmd("noctalia msg panel-toggle control-center"))
             hl.bind(mainMod .. " + SHIFT + P", dsp.exec_cmd("power-profile-menu"))
             hl.bind(mainMod .. " + ALT + space", dsp.exec_cmd("kitty --class floating -e nix-search"))
-            hl.bind(mainMod .. " + Escape",    dsp.exec_cmd("noctalia ipc call sessionMenu toggle"))
+            hl.bind(mainMod .. " + Escape",    dsp.exec_cmd("noctalia msg panel-toggle session"))
 
             -- Lock
             hl.bind(mainMod .. " + CTRL + SHIFT + L",       dsp.exec_cmd("loginctl lock-session && sleep 1 && hyprctl eval \"hl.dispatch(hl.dsp.dpms('off'))\""))
@@ -386,7 +581,7 @@ with lib;
             -- Scrolling Layout
             hl.bind(mainMod .. " + period",    dsp.layout("move +col"))
             hl.bind(mainMod .. " + comma",     dsp.layout("move -col"))
-            hl.bind(mainMod .. " + R",         dsp.layout("setmode toggle"))
+            hl.bind(mainMod .. " + R",         toggle_ws_direction)
             hl.bind(mainMod .. " + P",         dsp.layout("promote"))
             hl.bind(mainMod .. " + SHIFT + H",  dsp.layout("swapcol l"))
             hl.bind(mainMod .. " + SHIFT + L",  dsp.layout("swapcol r"))
@@ -394,7 +589,9 @@ with lib;
             hl.bind(mainMod .. " + CTRL + comma",  dsp.layout("swapcol l"))
             hl.bind(mainMod .. " + SHIFT + J", dsp.window.move({ direction = "down" }))
             hl.bind(mainMod .. " + SHIFT + K", dsp.window.move({ direction = "up" }))
-            hl.bind(mainMod .. " + M",         dsp.layout("togglefit"))
+            hl.bind(mainMod .. " + M",         dsp.exec_cmd("toggle-column-center"))
+            hl.bind(mainMod .. " + bracketright", dsp.layout("colresize +conf"))
+            hl.bind(mainMod .. " + bracketleft",  dsp.layout("colresize -conf"))
 
             -- Workspace Management
             hl.bind(mainMod .. " + S",         dsp.workspace.toggle_special("magic"))
@@ -445,8 +642,12 @@ with lib;
             hl.bind(mainMod .. " + KP_Next",     dsp.layout("fit all"))
             hl.bind(mainMod .. " + KP_Insert",   dsp.exec_cmd("systemctl --user is-active --quiet hyprsunset && systemctl --user stop hyprsunset || systemctl --user start hyprsunset"))
             hl.bind(mainMod .. " + KP_Delete",   dsp.exec_cmd("makoctl mode -t dnd"))
-            hl.bind(mainMod .. " + KP_Add",      dsp.exec_cmd("hyprctl keyword misc:cursor_zoom_factor 2.0"))
-            hl.bind(mainMod .. " + KP_Subtract", dsp.exec_cmd("hyprctl keyword misc:cursor_zoom_factor 1.0"))
+            -- `hyprctl keyword` was removed in 0.56 (it answers "unknown request");
+            -- runtime option changes go through hl.config, same as the toggle
+            -- scripts above. The option also moved: misc:cursor_zoom_factor is
+            -- gone, it is cursor:zoom_factor now.
+            hl.bind(mainMod .. " + KP_Add",      dsp.exec_cmd("hyprctl eval 'hl.config({ cursor = { zoom_factor = 2.0 } })'"))
+            hl.bind(mainMod .. " + KP_Subtract", dsp.exec_cmd("hyprctl eval 'hl.config({ cursor = { zoom_factor = 1.0 } })'"))
             hl.bind(mainMod .. " + KP_Enter",    dsp.exec_cmd("grimblast copy area"))
             hl.bind(mainMod .. " + KP_Divide",   dsp.exec_cmd("hyprpicker -a"))
             hl.bind(mainMod .. " + KP_Multiply", dsp.exec_cmd("loginctl lock-session"))
@@ -468,6 +669,15 @@ with lib;
             hl.bind("ALT + XF86AudioRaiseVolume", dsp.exec_cmd("pamixer -i 1; " .. osdclient .. " --output-volume +1"),            { locked = true, repeating = true })
             hl.bind("ALT + XF86AudioLowerVolume", dsp.exec_cmd("pamixer -d 1; " .. osdclient .. " --output-volume -1"),            { locked = true, repeating = true })
 
+            -- Lid: blank the internal panel when shut, bring it back when opened.
+            -- `locked` so it still works while hyprlock is up.
+            hl.bind("switch:on:Lid Switch",  dsp.exec_cmd("lid-display"), { locked = true })
+            hl.bind("switch:off:Lid Switch", dsp.exec_cmd("lid-display"), { locked = true })
+
+            -- Manual override for the HDMI/DP audio follow policy (hdmi-audio.service):
+            -- toggles between the connected display and the built-in speakers.
+            hl.bind(mainMod .. " + SHIFT + A", dsp.exec_cmd("hdmi-audio toggle"))
+
             -- Media Playback (locked = work on lockscreen)
             hl.bind("XF86AudioNext",  dsp.exec_cmd(osdclient .. " --playerctl next"),       { locked = true })
             hl.bind("XF86AudioPause", dsp.exec_cmd(osdclient .. " --playerctl play-pause"), { locked = true })
@@ -475,8 +685,9 @@ with lib;
             hl.bind("XF86AudioPrev",  dsp.exec_cmd(osdclient .. " --playerctl previous"),   { locked = true })
 
             -- Screenshots
-            hl.bind("Print",         dsp.exec_cmd("grimblast copy area"))
-            hl.bind("SHIFT + Print", dsp.exec_cmd("grimblast copy screen"))
+            hl.bind("Print",         dsp.exec_cmd("grimblast copysave area"))
+            hl.bind("SHIFT + Print", dsp.exec_cmd("grimblast copysave screen"))
+            hl.bind("CTRL + Print",  dsp.exec_cmd("grim -g \"$(slurp)\" - | swappy -f -"))
 
             -- Mouse binds
             hl.bind(mainMod .. " + mouse:272", dsp.window.drag(),   { mouse = true })

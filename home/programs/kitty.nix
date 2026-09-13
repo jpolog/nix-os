@@ -31,10 +31,13 @@ with lib;
         allow_remote_control = "yes";
       };
       
-      # Include matugen-generated colors
+      # Colors come from Noctalia's "kitty" template, which renders
+      # $XDG_CONFIG_HOME/kitty/themes/noctalia.conf and then reloads kitty.
+      # Keep this include byte-identical to the line Noctalia's apply.sh looks
+      # for ("include themes/noctalia.conf"), otherwise it tries to append its
+      # own copy and fails against Home Manager's read-only kitty.conf.
       extraConfig = ''
-        # Matugen color sync
-        include ${config.xdg.configHome}/kitty/themes/noctalia.conf
+        include themes/noctalia.conf
       '';
     };
   };

@@ -14,6 +14,7 @@
     ./optimization.nix
     ./secrets.nix
     ./scripts.nix
+    ./server-mode.nix
     ./perf-tuning.nix
     # ./btrbk.nix
     #./gaming-isolated.nix
