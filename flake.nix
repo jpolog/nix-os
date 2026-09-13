@@ -21,7 +21,6 @@
       url = "github:hyprwm/hyprland-plugins";
       inputs.hyprland.follows = "hyprland";
     };
-
     hypridle = {
       url = "github:hyprwm/hypridle";
     };
@@ -161,6 +160,9 @@
             inherit inputs self;  # Pass 'self' for dev-shells reference
           };
           modules = sharedModules ++ [
+            nix-flatpak.nixosModules.nix-flatpak
+            autofirma-nix.nixosModules.configuradorfnmt
+            autofirma-nix.nixosModules.dnieremote
             ./hosts/ares/configuration.nix
           ];
         };
@@ -217,6 +219,116 @@
       # ========================================================================
       
       devShells.${system} = import ./dev-shells { inherit pkgs; };
+
+      # ========================================================================
+      # Container images
+      # ========================================================================
+      #
+      # Each dev shell also ships as a reproducible OCI image built from its own
+      # closure -- no base image, no Dockerfile, and the shell and the container
+      # can never drift apart because both read the same package list.
+      #
+      #   nix build .#docker-python && docker load < result
+      #   nix run   .#docker-python-stream | docker load   # no tarball in the store
+      #
+      # See ./lib/docker.nix for the builder and the reasoning behind the
+      # buildLayeredImage / epoch-timestamp choices.
+      packages.${system} =
+        let
+          dockerLib = import ./lib/docker.nix { inherit pkgs; };
+          shells = import ./dev-shells { inherit pkgs; };
+
+          images = nixpkgs.lib.mapAttrs' (
+            shellName: devShell:
+            nixpkgs.lib.nameValuePair "docker-${shellName}" (dockerLib.mkDevImage {
+              inherit devShell;
+              name = "${shellName}-dev";
+              labels."org.opencontainers.image.source" = "https://github.com/jpolo/nixos-config";
+            })
+          ) shells;
+
+          streamed = nixpkgs.lib.mapAttrs' (
+            shellName: devShell:
+            nixpkgs.lib.nameValuePair "docker-${shellName}-stream" (dockerLib.mkDevStreamedImage {
+              inherit devShell;
+              name = "${shellName}-dev";
+            })
+          ) shells;
+        in
+        images // streamed;
+
+      # ========================================================================
+      # Project templates
+      # ========================================================================
+      #
+      #   nix flake init -t /etc/nixos#python
+      #
+      # or `mkflake` for the interactive picker (scripts/dev/mkflake), which
+      # starts from these same templates and lets you toggle package groups.
+      templates = {
+        default = self.templates.generic;
+
+        generic = {
+          path = ./templates/generic;
+          description = "Minimal flake devShell + reproducible container image";
+        };
+        python = {
+          path = ./templates/python;
+          description = "Python 3.12 devShell (uv, ruff, pyright) + container image";
+        };
+        ai = {
+          path = ./templates/ai;
+          description = "AI/ML devShell (numpy, pandas, sklearn, jupyter) + container image";
+        };
+        rust = {
+          path = ./templates/rust;
+          description = "Rust devShell (cargo, clippy, rust-analyzer) + container image";
+        };
+        node = {
+          path = ./templates/node;
+          description = "Node.js 22 / TypeScript devShell + container image";
+        };
+        go = {
+          path = ./templates/go;
+          description = "Go devShell (gopls, delve) + container image";
+        };
+      };
+
+      # ========================================================================
+      # Checks - `nix flake check`, and what CI runs
+      # ========================================================================
+      #
+      # The important one is `hosts`: it forces evaluation of every entry in
+      # nixosConfigurations. Evaluation is what breaks on a nixpkgs bump when an
+      # option is renamed or removed, and it breaks silently - a host nobody has
+      # rebuilt lately can be broken for months. Forcing the drvPath is cheap
+      # (no building) and catches exactly that class of failure.
+      checks.${system} = {
+        hosts = pkgs.runCommand "check-hosts-evaluate" { } ''
+          ${builtins.concatStringsSep "\n" (
+            nixpkgs.lib.mapAttrsToList
+              (name: cfg: "echo '${name}: ${cfg.config.system.build.toplevel.drvPath}'")
+              self.nixosConfigurations
+          )}
+          touch $out
+        '';
+
+        lint = pkgs.runCommand "check-nix-lint" {
+          nativeBuildInputs = [ pkgs.statix pkgs.deadnix ];
+        } ''
+          cd ${self}
+          statix check .
+          deadnix --fail .
+          touch $out
+        '';
+
+        format = pkgs.runCommand "check-nix-format" {
+          nativeBuildInputs = [ pkgs.alejandra ];
+        } ''
+          alejandra --check ${self}
+          touch $out
+        '';
+      };
 
       # ========================================================================
       # Formatter

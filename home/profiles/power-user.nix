@@ -94,6 +94,16 @@ in
           hyperfine
           parallel
           yt-dlp
+
+          # Terminal markdown renderer - the docs/ tree in this repo is markdown.
+          glow
+
+          # Typing practice. smassh is the MonkeyType-alike TUI; the upstream
+          # binary is `smassh`, so expose the name muscle memory expects too.
+          smassh
+          (writeShellScriptBin "monkeytype" ''
+            exec ${pkgs.smassh}/bin/smassh "$@"
+          '')
         ])
       ++
 
@@ -126,10 +136,13 @@ in
     # Declarative Obsidian Vault Configuration
     xdg.configFile."obsidian/obsidian.json".text = builtins.toJSON {
       vaults = {
+        # open = false: Obsidian reopens every vault flagged "open" on startup.
+        # Only the PhD vault should come up by default (Super+O launches it
+        # explicitly via obsidian://open?vault=phd; see home/hyprland/hyprland.nix).
         "knowledge-base" = {
           path = "/home/jpolo/Vault/Knowledge Base";
           ts = 1737742000000;
-          open = true;
+          open = false;
         };
         "phd-vault" = {
           path = "/home/jpolo/Vault/phd";

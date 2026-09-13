@@ -13,6 +13,34 @@ let
     else if config.home.profiles.desktop.browsers.chromium then "${browserPkg}/bin/chromium --app="
     else "${browserPkg}/bin/firefox --new-window";
 
+  # --- Chrome-less "app windows" -------------------------------------------
+  #
+  # A plain `firefox --new-window` opens inside the everyday browser, tab strip
+  # and all. These entries instead launch the dedicated `webapps` profile (see
+  # home/programs/firefox.nix) whose userChrome drops the tab strip, so the site
+  # gets a window that reads as an application while still running the full
+  # extension set.
+  #
+  # MOZ_APP_REMOTINGNAME is what makes this addressable from the compositor: it
+  # sets the Wayland app_id, so these windows come up as `firefox-webapp` rather
+  # than `firefox` and can be matched by window rules and focus scripts. Firefox
+  # ignores `--class` on Wayland, and it locks a profile to a single instance, so
+  # every app window shares this one profile and this one app_id.
+  appWindowClass = "firefox-webapp";
+
+  # `--profile <path>` rather than `-P webapps`: it addresses the profile
+  # directly, so the app profile never has to appear in profiles.ini and cannot
+  # affect which profile a plain `firefox` launch opens.
+  appWindowProfile = "${config.programs.firefox.configPath}/webapps";
+
+  mkAppWindowLauncher = key: app:
+    pkgs.writeShellScriptBin key ''
+      export MOZ_APP_REMOTINGNAME=${appWindowClass}
+      exec ${browserPkg}/bin/firefox \
+        --profile ${escapeShellArg appWindowProfile} \
+        --new-window ${escapeShellArg app.url} "$@"
+    '';
+
   createWebApp = { name, genericName, url, icon, categories ? [ "Network" "WebBrowser" ] }: {
     name = name;
     genericName = genericName;
@@ -27,6 +55,53 @@ in
 {
   options.programs.web-apps = {
     enable = mkEnableOption "web applications generator";
+
+    appWindows = mkOption {
+      default = { };
+      description = ''
+        Sites to launch as chrome-less application windows instead of tabs in the
+        everyday browser. Each attribute produces a command named after its key
+        and a matching desktop entry. They all share the `webapps` Firefox
+        profile, so they share its logins and its extensions, and they all carry
+        the `${appWindowClass}` app_id.
+      '';
+      example = literalExpression ''
+        {
+          gemini = {
+            name = "Gemini";
+            url = "https://gemini.google.com/app";
+          };
+        }
+      '';
+      type = types.attrsOf (types.submodule ({ name, ... }: {
+        options = {
+          name = mkOption {
+            type = types.str;
+            default = name;
+            description = "Display name shown in the launcher.";
+          };
+          genericName = mkOption {
+            type = types.str;
+            default = "Web Application";
+            description = "Generic name for the desktop entry.";
+          };
+          url = mkOption {
+            type = types.str;
+            description = "URL the app window opens.";
+          };
+          icon = mkOption {
+            type = types.str;
+            default = "applications-internet";
+            description = "Icon name or absolute path for the desktop entry.";
+          };
+          categories = mkOption {
+            type = types.listOf types.str;
+            default = [ "Network" ];
+            description = "Desktop entry categories.";
+          };
+        };
+      }));
+    };
 
     apps = {
       # Communication & Mail
@@ -64,9 +139,20 @@ in
 
   config = mkIf cfg.enable {
     # Ensure the selected browser is available as the runner
-    home.packages = [ browserPkg ];
+    home.packages =
+      [ browserPkg ] ++ mapAttrsToList mkAppWindowLauncher cfg.appWindows;
 
-    xdg.desktopEntries = {
+    xdg.desktopEntries = mapAttrs
+      (key: app: {
+        inherit (app) genericName icon categories;
+        name = app.name;
+        exec = "${key} %U";
+        terminal = false;
+        type = "Application";
+        mimeType = [ "text/html" "text/xml" "application/xhtml+xml" ];
+      })
+      cfg.appWindows
+    // {
 
       # === Communication ===
       gmail = mkIf cfg.apps.gmail (createWebApp {

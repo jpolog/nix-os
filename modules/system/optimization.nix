@@ -196,6 +196,19 @@
     # Better build output
     nix-output-monitor
     nvd  # Nix version diff
+
+    # Nix code quality. statix flags antipatterns, deadnix finds bindings and
+    # module arguments nothing references - both run in `nix flake check`, but
+    # having them on PATH makes them usable while editing.
+    statix
+    deadnix
+
+    # Interactive closure explorer: which package is dragging in what, and how
+    # big it is. Useful when a host's closure grows and it is not obvious why.
+    nix-tree
+
+    # Command runner for this repo's justfile (rebuilds, per-host evals, GC).
+    just
   ];
 }
 

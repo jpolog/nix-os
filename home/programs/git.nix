@@ -4,10 +4,26 @@ with lib;
 
 {
   config = mkIf config.home.profiles.cli.enable {
+    # Syntax-highlighted, word-level diffs. `programs.git.delta` is deprecated in
+    # favour of this, and enableGitIntegration must now be explicit. It wires up
+    # pager.diff/log/show/blame and interactive.diffFilter, so git and lazygit
+    # both pick it up.
+    programs.delta = {
+      enable = true;
+      enableGitIntegration = true;
+      options = {
+        navigate = true;      # n / N jump between files in the pager
+        line-numbers = true;
+        side-by-side = false; # `delta -s` on demand when a diff warrants it
+        hyperlinks = true;
+      };
+    };
+
     programs.git = {
       enable = true;
       lfs.enable = true;
-      
+
+
       settings = {
         user = {
           name = lib.mkDefault "Your Name";

@@ -139,6 +139,14 @@ mkUser {
 
     programs.web-apps.apps.outlook = true;
 
+    # Gemini as an application window rather than a tab (Super+G).
+    programs.web-apps.appWindows.gemini = {
+      name = "Gemini";
+      genericName = "AI Assistant";
+      url = "https://gemini.google.com/app";
+      categories = [ "Network" "Utility" ];
+    };
+
     programs.firefox = {
       configPath = "${config.xdg.configHome}/mozilla/firefox";
     };

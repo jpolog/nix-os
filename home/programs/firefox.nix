@@ -11,6 +11,56 @@ with lib;
 let
   # Option to enable vim navigation per user
   enableVimNavigation = config.home.firefox.vimNavigation.enable;
+
+  # Extensions for the app-window profile: a deliberate subset of the everyday
+  # set. Refined GitHub, SponsorBlock and Zotero Connector target sites you would
+  # never open as an app window, and Tree Style Tab manages a tab strip that this
+  # profile hides.
+  #
+  # Keeping the list short is also practical: every extension opens an onboarding
+  # tab the first time a profile starts, and with no tab strip those pages take
+  # over the window instead of the site you asked for.
+  #
+  # Tridactyl is included on purpose despite that. It does grab keys, but its
+  # insert mode hands them back inside text fields, so a chat prompt still works -
+  # and `b` / `:tabnext` are the only way to reach a tab once something else has
+  # claimed the window.
+  appExtensions =
+    with inputs.firefox-addons.packages.${pkgs.stdenv.hostPlatform.system};
+    [
+      ublock-origin
+      bitwarden
+      privacy-badger
+      darkreader
+    ]
+    ++ optionals enableVimNavigation [ tridactyl ];
+
+  # The everyday profile keeps the full set.
+  sharedExtensions =
+    with inputs.firefox-addons.packages.${pkgs.stdenv.hostPlatform.system};
+    [
+      # Privacy & Security
+      ublock-origin
+      bitwarden
+      privacy-badger
+
+      # Productivity
+      # tree-style-tab deliberately not installed: it moves tabs into a sidebar,
+      # and the native strip along the top is wanted instead.
+      multi-account-containers
+
+      # Quality of Life
+      darkreader
+      refined-github
+      sponsorblock
+    ]
+    ++ optionals enableVimNavigation [
+      # Vim Navigation (optional, off by default)
+      tridactyl
+    ]
+    ++ optionals (config.home.profiles.research.enable && config.home.profiles.research.tools.enable) [
+      zotero-connector
+    ];
 in
 {
   options.home.firefox.vimNavigation = {
@@ -50,34 +100,65 @@ in
         };
 
         # Power user extensions
-        extensions.packages =
-          with inputs.firefox-addons.packages.${pkgs.stdenv.hostPlatform.system};
-          [
-            # Privacy & Security
-            ublock-origin
-            bitwarden
-            privacy-badger
-
-            # Productivity
-            tree-style-tab
-            multi-account-containers
-
-            # Quality of Life
-            darkreader
-            refined-github
-            sponsorblock
-          ]
-          ++ optionals enableVimNavigation [
-            # Vim Navigation (optional, off by default)
-            tridactyl
-          ]
-          ++ optionals (config.home.profiles.research.enable && config.home.profiles.research.tools.enable) [
-            zotero-connector
-          ];
+        extensions.packages = sharedExtensions;
 
         # Force containers and search settings
         containersForce = true;
         search.force = true;
+      };
+
+      # Profile backing `programs.web-apps.appWindows`. Firefox locks a profile to
+      # one running instance, so an app window cannot share the everyday profile -
+      # it needs one of its own. Sign-ins here are separate (a one-time cost per
+      # site), but the extension set is identical.
+      #
+      # Deliberately absent from the profiles.ini below, which stays a single-entry
+      # file. Firefox 67+ wants to write an [Install<hash>] section into
+      # profiles.ini to pin which profile an installation opens; that file is a
+      # read-only store symlink here, so with two entries listed Firefox cannot
+      # record the choice and profile selection stops being deterministic. The app
+      # launcher passes `--profile <absolute path>` instead, which needs no
+      # profiles.ini entry at all and leaves everyday Firefox exactly as it was.
+      profiles.webapps = {
+        id = 1;
+        name = "webapps";
+        isDefault = false;
+
+        extensions.packages = appExtensions;
+
+        settings = {
+          "extensions.autoDisableScopes" = 0;
+          "extensions.update.autoUpdateDefault" = false;
+          "extensions.update.enabled" = false;
+
+          # An app window has no tabs, so a link that wants a new tab should get a
+          # new window instead of silently disappearing behind the current page.
+          "browser.link.open_newwindow" = 2;
+          "browser.tabs.closeWindowWithLastTab" = true;
+
+          # No session restore prompts - an app window should just come up.
+          "browser.sessionstore.resume_from_crash" = false;
+          "browser.startup.homepage_override.mstone" = "ignore";
+          "browser.aboutwelcome.enabled" = false;
+
+          "gfx.webrender.all" = true;
+          "media.ffmpeg.vaapi.enabled" = true;
+        };
+
+        # Drops the tab strip so the window reads as an application rather than a
+        # browser. The nav bar stays: it is where extension buttons live, and
+        # losing it would mean losing the Bitwarden popup. To go fully chrome-less,
+        # uncomment the #nav-bar rule below.
+        userChrome = ''
+          #TabsToolbar { visibility: collapse !important; }
+          /* #nav-bar { visibility: collapse !important; } */
+
+          /* Slim the remaining toolbar down so it reads as a title bar. */
+          #nav-bar {
+            min-height: 30px !important;
+            max-height: 30px !important;
+          }
+        '';
       };
     };
 
@@ -134,7 +215,7 @@ in
         Default=1
         IsRelative=0
         Name=default
-        Path=${config.home.homeDirectory}/.config/mozilla/firefox/default
+        Path=${config.programs.firefox.configPath}/default
       '';
     };
 
