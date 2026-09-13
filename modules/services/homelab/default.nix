@@ -11,5 +11,8 @@
     ./backup.nix
     ./hardening.nix
     ./storage.nix
+    ./notifications.nix
+    ./powerguard.nix
+    ./dns.nix
   ];
 }

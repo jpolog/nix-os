@@ -72,9 +72,14 @@ with lib;
     security.sudo.execWheelOnly = true;
 
     # sops-nix secrets
+    #
+    # keyFile lives on /var, not /home: system secrets are decrypted early at
+    # boot, before /home is necessarily usable, and root reading a user-owned
+    # key is fragile. Restore the age key here from the pre-install rescue
+    # bundle (see save-apollo-secrets.sh).
     sops = {
       defaultSopsFile = ../secrets/secrets.yaml;
-      age.keyFile = "/home/jpolo/.config/sops/age/keys.txt";
+      age.keyFile = "/var/lib/sops-nix/key.txt";
     };
 
     # Additional server packages for homelab
@@ -111,12 +116,17 @@ with lib;
     };
 
     # Auto-upgrade
+    #
+    # allowReboot = false deliberately. The TDAS enclosure does not reliably
+    # pass the head-park command — the IronWolf carries 255 emergency retracts
+    # against 14 power cycles. Unattended 05:00 reboots would add more, on the
+    # disk least able to afford them. Reboot manually after a clean unmount.
     system.autoUpgrade = {
       enable = true;
       flags = [ "--no-update-lock-file" ];
       dates = "05:00";
       randomizedDelaySec = "45min";
-      allowReboot = true;
+      allowReboot = false;
     };
 
     # Locale
