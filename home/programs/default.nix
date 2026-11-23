@@ -11,6 +11,7 @@
     ./loupe.nix
     ./ark.nix
     ./mpv.nix
+    ./darktable.nix
     ./ai-tools.nix
     ./terminal-tools.nix
     ./tmux.nix

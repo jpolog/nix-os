@@ -119,6 +119,9 @@ mkUser {
 
     programs.ai-tools.headroom.enable = true;
 
+    # darktable 5.6.2 + dtw client for the apollo darktable-web server (token: `dtw login`)
+    programs.darktable-web.enable = true;
+
     home.profiles.desktop.enable = true;
 
     home.profiles.desktop.environment = "hyprland";
