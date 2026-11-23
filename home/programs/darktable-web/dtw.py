@@ -10,7 +10,11 @@ Config:        $XDG_CONFIG_HOME/dtw/config.json  (servers, library, darktable pa
 Token:         $XDG_CONFIG_HOME/dtw/token        (mode 600; `dtw login`)
 """
 import argparse, base64, getpass, hashlib, io, json, os, re, shutil, sqlite3, subprocess, sys, tempfile, time, uuid, zipfile
-import urllib.error, urllib.parse, urllib.request
+import http.client, socket, urllib.error, urllib.parse, urllib.request
+
+# Network hiccups worth waiting out (e.g. the server's container being rebuilt): ~2 min in total.
+TRANSIENT = (urllib.error.URLError, ConnectionError, TimeoutError, socket.timeout, http.client.HTTPException)
+RETRY_WAITS = (2, 5, 10, 20, 30, 45)
 import xml.etree.ElementTree as ET
 
 HOME = os.path.expanduser("~")
@@ -132,6 +136,18 @@ class Server:
         die("ningún servidor responde:\n  " + "\n  ".join(errs))
 
     def call(self, path, method="GET", body=None, raw=False, headers=None, timeout=600):
+        waits = list(RETRY_WAITS) if method == "GET" else []     # only idempotent requests are retried
+        while True:
+            try:
+                return self._call(path, method, body, raw, headers, timeout)
+            except RuntimeError as e:
+                if not waits or not getattr(e, "transient", False):
+                    raise
+                w = waits.pop(0)
+                info(f"  {e}; reintento en {w} s…")
+                time.sleep(w)
+
+    def _call(self, path, method, body, raw, headers, timeout):
         try:
             with urllib.request.urlopen(self._req(self.base, path, method, body, headers), timeout=timeout) as r:
                 data = r.read()
@@ -143,10 +159,12 @@ class Server:
             except ValueError:
                 pass
             err = RuntimeError(f"servidor: {msg} (HTTP {e.code})")
-            err.code = e.code
+            err.code, err.transient = e.code, e.code in (502, 503, 504)
             raise err
-        except urllib.error.URLError as e:
-            raise RuntimeError(f"servidor: {e.reason}")
+        except TRANSIENT as e:
+            err = RuntimeError(f"servidor: {getattr(e, 'reason', e)}")
+            err.code, err.transient = None, True
+            raise err
 
     def download(self, path, dst, size, sha, quiet=False):
         """Resumable download to dst (verified against sha256, atomically renamed). Never touches dst until verified."""
@@ -158,7 +176,8 @@ class Server:
             os.remove(part)
             have = 0
         for attempt in (0, 1):
-            if have < size or size == 0:
+            waits = list(RETRY_WAITS)
+            while have < size or size == 0:
                 hdr = {"Range": f"bytes={have}-"} if have else {}
                 try:
                     with urllib.request.urlopen(self._req(self.base, path, headers=hdr), timeout=60) as r:
@@ -172,11 +191,26 @@ class Server:
                                     break
                                 f.write(chunk)
                                 left -= len(chunk)
+                    if left > 0 and size:
+                        raise ConnectionError("la conexión se cortó a mitad de descarga")
+                    break
                 except urllib.error.HTTPError as e:
                     if e.code == 416:
-                        pass
-                    else:
+                        break
+                    if e.code not in (502, 503, 504) or not waits:
                         raise RuntimeError(f"descarga {path}: HTTP {e.code}")
+                    err = f"HTTP {e.code}"
+                except TRANSIENT as e:                   # server restarting, Wi-Fi blip…: wait and resume
+                    if not waits:
+                        raise RuntimeError(f"descarga {path}: {getattr(e, 'reason', e)} (tras varios reintentos)")
+                    err = getattr(e, "reason", e)
+                w = waits.pop(0)
+                if not quiet:
+                    info(f"  conexión interrumpida ({err}); reintento en {w} s…")
+                time.sleep(w)
+                have = os.path.getsize(part) if os.path.exists(part) else 0
+                if size == 0:
+                    have = 0
             if sha256_file(part) == sha:
                 os.replace(part, dst)
                 return
