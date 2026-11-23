@@ -1,6 +1,7 @@
 # darktable-web client (`dtw`) for ares
 
 Edit projects of the homelab darktable-web server (apollo, `:8110`) in a local darktable 5.6.x.
+Traffic goes over Tailscale only (`apollo.hippo-pentatonic.ts.net`): the API is plain HTTP with a Bearer token.
 Enabled with `programs.darktable-web.enable = true;` (see `home/programs/darktable.nix`, on in `home/users/jpolo.nix`).
 
 ## One-time setup

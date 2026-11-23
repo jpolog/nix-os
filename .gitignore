@@ -23,3 +23,7 @@ pi-agent-data/plugins/
 .omp/
 
 
+
+# Python bytecode caches
+__pycache__/
+*.pyc

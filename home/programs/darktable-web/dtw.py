@@ -20,7 +20,7 @@ CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, 
 DT_CONF = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "darktable")
 STATE = ".dtw.json"
 DEFAULTS = {
-    "servers": ["http://apollo:8110", "http://172.20.0.43:8110", "http://100.114.69.83:8110"],
+    "servers": ["http://apollo.hippo-pentatonic.ts.net:8110"],   # Tailscale only: plain HTTP + Bearer token
     "library": os.path.join(HOME, "Pictures", "darktable-web"),
     "luts": os.path.join(DATA_DIR, "luts"),
     "darktable": "darktable",

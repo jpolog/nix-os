@@ -55,12 +55,13 @@ in
 
     servers = mkOption {
       type = types.listOf types.str;
-      default = [
-        "http://apollo:8110" # MagicDNS / ssh hostname
-        "http://172.20.0.43:8110" # LAN
-        "http://100.114.69.83:8110" # Tailscale
-      ];
-      description = "darktable-web base URLs, tried in order (first that answers wins).";
+      # Tailscale only. The server speaks plain HTTP and every request carries the
+      # Bearer token, so it must only ever travel inside the WireGuard tunnel.
+      # The full MagicDNS name resolves only through Tailscale's resolver: with
+      # Tailscale down it fails closed. No LAN IP (172.20.0.43) or bare "apollo":
+      # on a foreign network those could reach another host and leak the token.
+      default = [ "http://apollo.hippo-pentatonic.ts.net:8110" ];
+      description = "darktable-web base URLs, tried in order (first that answers wins). Keep them Tailscale-only.";
     };
 
     libraryDir = mkOption {
