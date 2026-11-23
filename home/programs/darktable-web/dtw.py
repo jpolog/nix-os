@@ -394,6 +394,31 @@ def pick_versions(m, a):
     return [max(done, key=lambda v: v["created"])["id"]] if done else ["orig"]
 
 
+def xmp_unsafe(data):
+    """Reason string when a pulled XMP would crash/misrender darktable, else None: a history with a module instance
+    (multi_priority > 0) needs iop_order_version="0" and an iop_order_list that places it; older servers did not
+    write one ("cannot get iop-order for X instance N", and the desktop darktable can segfault)."""
+    t = data.decode("utf-8", "replace") if isinstance(data, bytes) else data
+    m = re.search(r"<darktable:history>\s*<rdf:Seq>(.*?)</rdf:Seq>", t, re.S)
+    he = re.search(r'darktable:history_end="(\d+)"', t)
+    if not m:
+        return None
+    lis = re.findall(r"<rdf:li\b.*?/>", m.group(1), re.S)[:int(he.group(1)) if he else None]
+    multi = [re.search(r'darktable:operation="([^"]*)"', x).group(1) for x in lis
+             if re.search(r'darktable:multi_priority="[1-9]\d*"', x) and re.search(r'darktable:operation="([^"]*)"', x)]
+    if not multi:
+        return None
+    ov = re.search(r'darktable:iop_order_version="(\d+)"', t)
+    ol = re.search(r'darktable:iop_order_list="([^"]+)"', t)
+    if ov and ov.group(1) == "0" and ol:
+        toks = ol.group(1).split(",")
+        listed = {(toks[i], toks[i + 1]) for i in range(0, len(toks) - 1, 2)}
+        lost = [x for x in lis if re.search(r'darktable:multi_priority="([1-9]\d*)"', x)
+                and (re.search(r'darktable:operation="([^"]*)"', x).group(1), re.search(r'darktable:multi_priority="(\d+)"', x).group(1)) not in listed]
+        return None if not lost else "su lista de orden de módulos no incluye todas las instancias"
+    return "usa instancias múltiples de módulos (" + ", ".join(sorted(set(multi))) + ") sin lista de orden de módulos"
+
+
 def cmd_pull(a, cfg, quiet=False):
     pid = check_pid(a.pid)
     for v in a.vid or []:
@@ -463,6 +488,10 @@ def cmd_pull(a, cfg, quiet=False):
             remote = srv.call(f"/api/remote/file/{pid}/{ent['xmp']}", raw=True)
             if hashlib.sha256(remote).hexdigest() != xf["sha256"]:
                 die(f"{img_name}.xmp: suma sha256 incorrecta")
+            bad = xmp_unsafe(remote)
+            if bad:
+                die(f"{img_name}.xmp no se coloca: {bad}. Eso hace que darktable falle al abrirla. "
+                    "Actualiza el servidor darktable-web (versión con lista de orden de módulos) y vuelve a hacer `dtw pull`.")
             if os.path.exists(xp):
                 cur = hist_key(xp)
                 pulled = (st["images"].get(img_name) or {}).get("xmp_hist")
