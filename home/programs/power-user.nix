@@ -120,9 +120,11 @@
     # Virtualization
     quickemu           # Quick VM creation
     
-    # Terminal multiplexers
+    # Terminal multiplexers & session managers
     zellij             # Modern tmux
     byobu              # Enhanced tmux
+    sesh               # Smart terminal session manager for tmux
+    tmuxp              # Tmux session manager and layout freezer
     
     # File managers
     lf                 # Terminal file manager

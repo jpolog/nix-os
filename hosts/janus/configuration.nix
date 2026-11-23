@@ -371,12 +371,115 @@
   services.plex-client.enable = true;
 
   # ============================================================================
+  # Backups — family home folders to apollo (restic)
+  # ============================================================================
+
+  # Daily encrypted, deduplicated snapshots of elena, fran and rosa's home
+  # folders to the restic REST server on apollo (~/restic-server there,
+  # data in /data/@backups/janus). jpolo is deliberately not included.
+  #
+  # The server runs --append-only: janus can add snapshots but cannot delete
+  # them, so retention (forget/prune) is done on apollo, not here.
+  #
+  # Run now:   sudo systemctl start restic-backups-apollo
+  # Status:    journalctl -u restic-backups-apollo
+  # Snapshots: sudo restic-apollo snapshots
+  # Restore:   sudo restic-apollo restore latest --include /home/fran/Documentos --target /tmp/restore
+  # Disabled until the apollo side is running: flip to true to activate.
+  # (Secrets are already in secrets.yaml; the server is in ~/restic-server.)
+  #
+  # sops.secrets.restic_janus_password = { owner = "root"; mode = "0400"; };
+  # sops.secrets.restic_janus_rest_env = { owner = "root"; mode = "0400"; };
+  #
+  # services.restic.backups.apollo = {
+  #   # apollo's Tailscale address (traffic stays inside the WireGuard tunnel).
+  #   repository = "rest:http://100.114.69.83:8000/janus/";
+  #   passwordFile = config.sops.secrets.restic_janus_password.path;
+  #   environmentFile = config.sops.secrets.restic_janus_rest_env.path;
+  #   initialize = true;
+  #
+  #   paths = [ "/home/elena" "/home/fran" "/home/rosa" ];
+  #   # Only the users' own files: everything visible in their home folder
+  #   # (Documentos, Imágenes, Escritorio, Descargas, Música, Vídeos and any
+  #   # other folder or file they create there).
+  #   #
+  #   # Every hidden entry (~/.something) is skipped: program settings, caches,
+  #   # Chrome/Firefox profiles, Steam, Flatpak app data. Browsers are synced to
+  #   # their Google accounts and programs can be reinstalled. Anything that
+  #   # should be kept (e.g. a certificate .p12) must live in a normal folder.
+  #   exclude = [
+  #     "/home/*/.*"
+  #     "**/node_modules"
+  #   ];
+  #   extraBackupArgs = [ "--exclude-caches" "--one-file-system" ];
+  #
+  #   # Hourly while janus is on. Persistent=true means that after a boot the
+  #   # missed run starts right away, so a PC used once a week still gets a
+  #   # snapshot within minutes of being switched on, then every hour after.
+  #   # Unchanged files cost nothing (deduplication), so hourly runs are cheap.
+  #   timerConfig = {
+  #     OnCalendar = "hourly";
+  #     Persistent = true;
+  #     RandomizedDelaySec = "5min";
+  #   };
+  # };
+  #
+  # # At boot Wi-Fi/Tailscale may not be up yet: retry instead of skipping the
+  # # hour. Low priority so backups never make the PC feel slow.
+  # systemd.services.restic-backups-apollo = {
+  #   wants = [ "network-online.target" ];
+  #   after = [ "network-online.target" "tailscaled.service" ];
+  #   unitConfig.StartLimitIntervalSec = "1h";
+  #   unitConfig.StartLimitBurst = 6;
+  #   serviceConfig = {
+  #     Restart = "on-failure";
+  #     RestartSec = "5min";
+  #     Nice = 19;
+  #     IOSchedulingClass = "idle";
+  #   };
+  # };
+
+  # ============================================================================
+  # Home Manager: never lose a user file
+  # ============================================================================
+
+  # When HM needs to place a file where a real (non-HM) file already exists,
+  # the default ".hm-backup" rename aborts activation if a backup from a
+  # previous run is already there. Instead, keep every version: the file is
+  # moved to "<name>.hm-backup", and any older backup becomes
+  # "<name>.hm-backup.~1~", "~2~"… Nothing is ever deleted or overwritten.
+  home-manager.backupCommand = "${pkgs.writeShellScript "hm-backup-numbered" ''
+    exec ${pkgs.coreutils}/bin/mv --backup=numbered -- "$1" "$1.hm-backup"
+  ''}";
+
+  # ============================================================================
+  # Office compatibility fonts
+  # ============================================================================
+
+  # Documents made in Microsoft Office use fonts LibreOffice can't ship. Without
+  # them it substitutes, and line breaks, page counts and layouts shift.
+  #   corefonts — the real Arial, Times New Roman, Verdana, Georgia, Courier New…
+  #   carlito / caladea — metric-identical stand-ins for Calibri / Cambria,
+  #     Office's default fonts; fontconfig maps them automatically.
+  fonts.packages = with pkgs; [
+    corefonts
+    carlito
+    caladea
+  ];
+
+  # ============================================================================
   # Spanish Government Certificate Tools
   # ============================================================================
 
   # ConfiguradorFNMT — configures the FNMT digital certificate in browsers
   # Available to all users system-wide
   programs.configuradorfnmt.enable = true;
+
+  # DNIe: smart-card readers via pcscd, matching ares.
+  # DNIeRemote (phone NFC as a DNIe reader) disabled: closed-source vendor
+  # binary linked against EOL/vulnerable OpenSSL 1.1. Physical card readers
+  # still work through pcscd.
+  services.pcscd.enable = true;
 
   # ============================================================================
   # Flatpak — for apps not in nixpkgs (e.g. official gov binaries)
@@ -397,8 +500,8 @@
     # Packages installed system-wide (available to all users).
     # These are the unmodified official binaries as published by their authors.
     packages = [
-      # AutoFirma — Spanish government digital signature app (official build)
-      { appId = "es.gob.afirma"; origin = "flathub"; }
+      # AutoFirma moved to the native autofirma-nix build (home/programs/firefox.nix):
+      # the Flathub 1.9 build fails to sign with Firefox NSS stores (SAF_08).
     ];
 
     # Don't auto-update on every nixos-rebuild switch;

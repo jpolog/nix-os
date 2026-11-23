@@ -10,7 +10,6 @@ in {
     # 1. Essential packages and runtime dependencies for Noctalia
     home.packages = with pkgs; [
       inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default
-      inputs.quickshell.packages.${pkgs.stdenv.hostPlatform.system}.default
       
       # System integrations
       playerctl        # Media controls

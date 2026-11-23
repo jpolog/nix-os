@@ -106,7 +106,7 @@ in
       kubernetes.enable = mkEnableOption "Kubernetes tools";
       databases.enable = mkEnableOption "Database tools";
       api.enable = mkEnableOption "API testing tools";
-      ai.enable = mkEnableOption "AI development tools (Gemini, Copilot, Goose)";
+      ai.enable = mkEnableOption "AI development tools (Gemini, Copilot, Goose, Codex)";
       android.enable = mkEnableOption "Android development tools";
     };
   };
@@ -145,6 +145,7 @@ in
         github-copilot-cli
         antigravity-cli
         goose-cli
+        codex
       ])) ++
       # ========================================================================
       # Docker Tools

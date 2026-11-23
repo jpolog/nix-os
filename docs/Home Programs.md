@@ -206,6 +206,20 @@ On-screen display for volume and brightness on Wayland. Runs as `swayosd-server`
 
 ---
 
+### warpd.nix
+
+**File:** `home/programs/warpd.nix`
+**Profile gate:** `home.profiles.desktop` + `environment == "hyprland"`
+
+Modal keyboard-driven mouse manipulation and pointer navigation.
+- **Modes**: Hint mode (`warpd --hint`), normal/cursor mode (`warpd --normal`), and grid mode (`warpd --grid`).
+- **Wayland**: Hyprland launches the upstream `--hint`, `--normal`, and `--grid` modes directly. Press Escape to exit.
+- **Session**: A runtime lock prevents overlapping instances. `Super+Shift+A` stops warpd and clears its overlays.
+- **Keybindings**: `Super+A` and `Super+Alt+X` (hint mode), `Super+Alt+C` (normal mode), `Super+Alt+G` (grid mode).
+- **Configuration**: Warpd defaults, plus arrow-key alternatives for pointer movement. KMonad's Caps Lock+H/J/K/L layer emits these arrows.
+
+---
+
 ### power-user.nix
 
 **File:** `home/programs/power-user.nix`
@@ -359,11 +373,14 @@ VM management tools and aliases:
 
 **File:** `home/programs/omp-wrapper.nix`
 
-Shell application wrapper for Oh My Pi coding agent (`omp`). Launches `bunx --bun @oh-my-pi/pi-coding-agent` with:
-- Docker sandbox (`--sandbox=docker:mom-sandbox`)
-- Project root enforcement (`--project-root=$(pwd)`)
-- Optional Ollama API key injection from sops secret path
-- Optional `PI_EXTRA_MOUNTS` for additional Docker mounts
+Provides two Oh My Pi launch modes:
+
+- `omp` runs the Bun package directly on the host and is routed through Headroom when enabled.
+- `pp` sets `OMP_SANDBOX=1`, preserving Headroom's OMP integration before launching `omp-sandbox`.
+- `omp-sandbox` uses a reusable, versioned OCI image built by Nix with OMP, Chromium, fonts, and common shell, Git, archive, search, C/C++, Rust, Go, Node/Bun, and Python/uv tools already installed.
+- The sandbox mounts only the selected workspace and persistent `~/.omp` state, runs with the invoking UID/GID, drops Linux capabilities, enables `no-new-privileges`, and applies PID and memory limits.
+- Host networking keeps Headroom's loopback proxy and local Ollama reachable; it does not expose additional host filesystem paths.
+- Use `pp --workspace /path/to/project`, `PI_EXTRA_MOUNTS` for explicit additional mounts, `PI_SANDBOX_MEMORY`/`PI_SANDBOX_PIDS_LIMIT`/`PI_SANDBOX_SHM_SIZE` for resource limits, or `PI_SANDBOX_IMAGE` to override the image.
 
 ---
 

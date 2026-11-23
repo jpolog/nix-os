@@ -70,7 +70,9 @@ with lib;
       enable = true;
       enableZshIntegration = true;
       
-      defaultCommand = "fd --type f --hidden --follow --exclude .git";
+      # Hidden files are included, junk is dropped via ~/.config/fd/ignore.
+      # No --follow: symlinks into /nix/store only surface binary names.
+      defaultCommand = "fd --type f --hidden";
       defaultOptions = [
         "--height 40%"
         "--layout=reverse"
@@ -82,13 +84,16 @@ with lib;
       ];
       
       fileWidget = {
-        command = "fd --type f --hidden --follow --exclude .git";
-        options = [ "--preview 'bat --color=always --line-range :500 {}'" ];
+        command = "fd --type f --hidden";
+        options = [
+          "--scheme=path"
+          "--preview 'bat --color=always --line-range :500 {}'"
+        ];
       };
       
       changeDirWidget = {
-        command = "fd --type d --hidden --follow --exclude .git";
-        options = [ "--preview 'tree -C {} | head -200'" ];
+        command = "fd --type d --hidden";
+        options = [ "--scheme=path" "--preview 'tree -C {} | head -200'" ];
       };
 
       historyWidget = {
@@ -96,6 +101,28 @@ with lib;
       };
     };
     
+    # Global fd ignore list: keeps fzf/fd away from caches, toolchains and
+    # build output while still showing dotfiles like ~/.config
+    xdg.configFile."fd/ignore".text = ''
+      .git/
+      .cache/
+      .direnv/
+      .nix-profile/
+      .nix-defexpr/
+      .local/share/Trash/
+      .local/share/Steam/
+      .local/share/flatpak/
+      .var/
+      .npm/
+      .cargo/registry/
+      .rustup/
+      node_modules/
+      __pycache__/
+      target/
+      result
+      result-*
+    '';
+
     # Bat - Better cat
     programs.bat = {
       enable = true;
@@ -121,7 +148,7 @@ with lib;
           sort_by = "mtime";
           sort_dir_first = true;
           sort_reverse = true;
-          linemode = "size_mtime";
+          linemode = "smart_mtime"; # single compact column; no permissions
           ratio = [ 1 3 4 ];
         };
         opener = {
@@ -191,6 +218,23 @@ with lib;
 
     # Custom Yazi Linemode: Permissions + Size + Mtime (Very informative)
     xdg.configFile."yazi/init.lua".text = ''
+      -- Compact mtime: HH:MM if modified today, otherwise the date
+      -- (without year if it is the current year)
+      function Linemode:smart_mtime()
+        local mtime = math.floor(self._file.cha.mtime or 0)
+        if mtime == 0 then
+          return ""
+        end
+        local now = os.time()
+        local fmt = "%d %b %y"
+        if os.date("%Y-%m-%d", mtime) == os.date("%Y-%m-%d", now) then
+          fmt = "%H:%M"
+        elseif os.date("%Y", mtime) == os.date("%Y", now) then
+          fmt = "%d %b"
+        end
+        return os.date(fmt, mtime)
+      end
+
       function Linemode:size_mtime()
         local time = os.date("%Y-%m-%d %H:%M", math.floor(self._file.cha.mtime or 0))
         local size = self._file:size()

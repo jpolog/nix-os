@@ -278,13 +278,11 @@ ZSH is enabled globally through `profiles.base.enable`, which all users inherit.
 
 **Module:** `home/programs/omp-wrapper.nix`
 
-A custom wrapper script (`omp`) that launches the Pi Coding Agent with Docker sandboxing:
+A pair of wrappers for Oh My Pi:
 
-- Uses `bunx --bun @oh-my-pi/pi-coding-agent`
-- Sandbox: `docker:mom-sandbox`
-- Project root enforcement: `--project-root="$(pwd)"`
-- Optional `PI_EXTRA_MOUNTS` for additional bind mounts
-- Auto-loads `OLLAMA_API_KEY` from a file path if provided
+- `omp` runs on the host through Headroom when enabled.
+- `pp` runs OMP in a versioned Nix-built Docker image with Chromium browser automation while preserving Headroom routing.
+- Only the workspace and `~/.omp` state are mounted by default; extra mounts require `PI_EXTRA_MOUNTS`.
 
 ## Terminal Tools
 

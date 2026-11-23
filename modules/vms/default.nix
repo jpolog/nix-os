@@ -71,11 +71,20 @@ with lib;
     # Networking for VMs
     networking.firewall.trustedInterfaces = [ "virbr0" ];
     
-    # Create VM directories with proper permissions
-    systemd.tmpfiles.rules = mkIf config.vms.windows11.enable [
-      "d ${config.vms.windows11.vmDir} 0755 ${config.vms.windows11.user} users -"
-      "d ${config.vms.windows11.vmDir}/tpm 0755 ${config.vms.windows11.user} users -"
+    # Create the whole VM directory tree, owned by the VM user. Parents are
+    # listed explicitly: tmpfiles would otherwise create them as root, which
+    # breaks home-manager and leaves the user unable to drop in ISOs/disks.
+    systemd.tmpfiles.rules = let
+      vmUser = config.vms.windows11.user;
+      home = "/home/${vmUser}";
+    in [
+      "d ${home}/VMs 0755 ${vmUser} users -"
+      "d ${home}/VMs/ISOs 0755 ${vmUser} users -"
+      "d ${home}/VMs/Disks 0755 ${vmUser} users -"
       "d /var/lib/libvirt/images 0755 root root -"
+    ] ++ optionals config.vms.windows11.enable [
+      "d ${config.vms.windows11.vmDir} 0755 ${vmUser} users -"
+      "d ${config.vms.windows11.vmDir}/tpm 0755 ${vmUser} users -"
     ];
   };
 }

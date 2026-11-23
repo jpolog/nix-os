@@ -85,8 +85,14 @@ with lib;
     services.xserver.enable = false;
     services.displayManager.enable = false;
     
-    # No desktop environment
-    environment.noXlibs = mkDefault true;
+    # No desktop environment.
+    #
+    # environment.noXlibs was removed from NixOS: it rebuilt a large part of the
+    # package set without X support, which broke things in surprising ways and
+    # defeated the binary cache. Disabling xserver and the display manager below
+    # is what actually keeps a desktop off this host; the handful of megabytes
+    # of X libraries pulled in as dependencies are not worth a local rebuild of
+    # half of nixpkgs.
     
     # Minimal documentation (save space)
     documentation = mkIf config.profiles.server.optimization.minimal {
@@ -494,11 +500,11 @@ with lib;
         [ config.profiles.server.services.ssh.port ];
     };
     
-    # Limit systemd journal size
-    services.journald.extraConfig = ''
-      SystemMaxUse=500M
-      MaxRetentionSec=7day
-    '';
+    # Limit systemd journal size (nixpkgs: settings.Journal replaced extraConfig)
+    services.journald.settings.Journal = {
+      SystemMaxUse = "500M";
+      MaxRetentionSec = "7day";
+    };
     
     # Disable power-saving (for servers)
     powerManagement = {
@@ -514,11 +520,11 @@ with lib;
       maxretry = 3;
       bantime = "1h";
       
-      jails = {
-        sshd = ''
-          enabled = true
-          port = ${toString config.profiles.server.services.ssh.port}
-        '';
+      # jails moved from a raw ini string to a submodule with a `settings`
+      # attrset; the string form no longer type-checks.
+      jails.sshd.settings = {
+        enabled = true;
+        port = config.profiles.server.services.ssh.port;
       };
     };
     

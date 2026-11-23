@@ -37,6 +37,7 @@ in
         github-copilot-cli.enable = mkEnableOption "GitHub Copilot CLI" // { default = true; };
         claude-code.enable = mkEnableOption "Claude Code" // { default = false; };
         pi-coding-agent.enable = mkEnableOption "Pi Coding Agent (omp)" // { default = true; };
+        codex.enable = mkEnableOption "Codex CLI" // { default = true; };
       };
     };
   };
@@ -50,6 +51,7 @@ in
         github-copilot-cli.enable = config.home.profiles.development.ai.tools.github-copilot-cli.enable;
         claude-code.enable = config.home.profiles.development.ai.tools.claude-code.enable;
         pi-coding-agent.enable = config.home.profiles.development.ai.tools.pi-coding-agent.enable;
+        codex.enable = config.home.profiles.development.ai.tools.codex.enable;
       };
     };
 

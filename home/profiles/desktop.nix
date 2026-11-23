@@ -14,6 +14,7 @@ with lib;
     ../programs/walker.nix
     ../programs/swayosd.nix
     ../programs/xcompose.nix
+    ../programs/warpd.nix
   ];
 
   options.home.profiles.desktop = {
@@ -53,13 +54,16 @@ with lib;
       # in any monitor with speakers just works (see home/services/hdmi-audio.nix).
       services.hdmi-audio.enable = true;
 
+      # Connecting a Bluetooth headset moves output *and* microphone onto it;
+      # picking another device afterwards sticks until the next connect
+      # (see home/services/bluetooth-audio.nix).
+      services.bluetooth-audio.enable = true;
+
       # Applications provided by the Desktop Profile
       home.packages =
         with pkgs;
-        # Browsers
-        (optionals config.home.profiles.desktop.browsers.firefox  [ firefox ])
-        ++ (optionals config.home.profiles.desktop.browsers.chromium [ chromium ])
-        ++ (optionals config.home.profiles.desktop.browsers.chrome   [ google-chrome ])
+        # Browsers (firefox and chromium are managed via programs.firefox and programs.chromium)
+        (optionals config.home.profiles.desktop.browsers.chrome [ google-chrome ])
         # Power-user terminal + file-manager tools (disabled for regular users)
         ++ (optionals config.home.profiles.desktop.powerUserTools.enable [
           kitty
@@ -137,10 +141,6 @@ with lib;
           config.home.profiles.power-user.enable && config.home.profiles.power-user.productivity.enable
         ) { text = ""; };
 
-        # Virtualization and ISOs
-        "VMs/ISOs/.keep".text = "";
-        "VMs/Disks/.keep".text = "";
-
         # Media & Organization
         "Pictures/Wallpapers/.keep".text = "";
         "Pictures/Screenshots/.keep".text = "";
@@ -204,7 +204,9 @@ with lib;
       };
 
       # Configure Cursor Theme
-      home.pointerCursor = {
+      # Hyprland only: on KDE, Plasma manages cursor and Qt theming itself and
+      # these would override the users' Plasma settings.
+      home.pointerCursor = mkIf (config.home.profiles.desktop.environment == "hyprland") {
         enable = true;
         gtk.enable = true;
         x11.enable = true;
@@ -219,7 +221,7 @@ with lib;
       # "kcolorscheme" template additionally feeds ~/.config/kdeglobals, which
       # is what Dolphin's KDE-specific colour roles read.
       # See home/hyprland/noctalia.nix.
-      qt = {
+      qt = mkIf (config.home.profiles.desktop.environment == "hyprland") {
         enable = true;
         platformTheme.name = "qtct";
         style.name = "breeze";

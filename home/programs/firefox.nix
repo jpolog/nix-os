@@ -12,6 +12,13 @@ let
   # Option to enable vim navigation per user
   enableVimNavigation = config.home.firefox.vimNavigation.enable;
 
+  # True when programs.firefox.configPath points somewhere other than the
+  # default ~/.mozilla/firefox, so Firefox needs a redirecting profiles.ini.
+  firefoxProfileRelocated = !(elem config.programs.firefox.configPath [
+    ".mozilla/firefox"
+    "${config.home.homeDirectory}/.mozilla/firefox"
+  ]);
+
   # Extensions for the app-window profile: a deliberate subset of the everyday
   # set. Refined GitHub, SponsorBlock and Zotero Connector target sites you would
   # never open as an app window, and Tree Style Tab manages a tab strip that this
@@ -196,16 +203,32 @@ in
       '';
     };
 
+    # AutoFirma (Spanish gov e-signature), native build from autofirma-nix.
+    # Replaces the Flathub build, which crashes with SAF_08 / ClassCastException
+    # on modern Firefox profiles: key4.db holds a symmetric `as-logins-key`
+    # (saved-password encryption) that upstream AutoFirma ≤1.9.x mistakes for a
+    # certificate entry. autofirma-nix carries the upstream fix
+    # (ctt-gob-es/clienteafirma#561, autofirma-nix#1237).
+    # The integration sets the afirma:// protocol handler in this profile and
+    # installs AutoFirma's local root CA for the browser↔app websocket.
+    programs.autofirma = {
+      enable = true;
+      firefoxIntegration.profiles.default.enable = true;
+    };
+
     # Firefox reads ~/.mozilla/firefox/profiles.ini by default, not the HM configPath.
     # We create an HM-managed profiles.ini there that redirects (via absolute path)
     # to the HM profile at configPath/default, so extensions and settings take effect.
-    home.activation.fixFirefoxProfilesIni = lib.hm.dag.entryBefore ["checkLinkTargets"] ''
+    # Only needed when configPath is moved elsewhere (e.g. jpolo's XDG path); with
+    # the default ".mozilla/firefox" HM already writes a correct profiles.ini there,
+    # and adding ours would append a second [Profile0] pointing at a bogus path.
+    home.activation.fixFirefoxProfilesIni = mkIf firefoxProfileRelocated (lib.hm.dag.entryBefore ["checkLinkTargets"] ''
       if [ -f "$HOME/.mozilla/firefox/profiles.ini" ] && [ ! -L "$HOME/.mozilla/firefox/profiles.ini" ]; then
         mv "$HOME/.mozilla/firefox/profiles.ini" "$HOME/.mozilla/firefox/profiles.ini.pre-hm"
       fi
-    '';
+    '');
 
-    home.file.".mozilla/firefox/profiles.ini" = {
+    home.file.".mozilla/firefox/profiles.ini" = mkIf firefoxProfileRelocated {
       text = ''
         [General]
         StartWithLastProfile=1

@@ -17,10 +17,12 @@ let
   # exactly when idle handling used to black out or lock a live stream.
   streamingCheck = ''
     streaming() {
-      ${pkgs.hyprland}/bin/hyprctl monitors all -j 2>/dev/null \
+      # `hyprctl monitors` lists only enabled outputs. Its JSON `disabled`
+      # field is not usable: Hyprland 0.56 reports `true` for active outputs.
+      ${pkgs.hyprland}/bin/hyprctl monitors -j 2>/dev/null \
         | ${pkgs.jq}/bin/jq -e '
             any(.[]; .name | startswith("HEADLESS"))
-            and (any(.[]; (.name | startswith("HEADLESS") | not) and (.disabled | not)) | not)' >/dev/null 2>&1
+            and (any(.[]; .name | startswith("HEADLESS") | not) | not)' >/dev/null 2>&1
     }
   '';
 

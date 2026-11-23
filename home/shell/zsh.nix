@@ -217,6 +217,12 @@ with lib;
         vrun = "vsync && ssh jpolo@vega.local \"cd ~/jobs/$(basename \\$PWD) && pueue add '$@'\"";
         vport = "ssh -L \"$1:localhost:$1\" jpolo@vega.local -N";
 
+        # --- DGX-Spark Remote Operations (Self-Contained Nix Environment) ---
+        dgx = "ssh dgx-spark";
+        dgx-push = "rsync -avz --delete --delete-excluded --exclude '.git' --exclude 'secrets' --exclude 'pi-agent-data' --exclude '.omp' --exclude '.claude' --exclude '.antigravitycli' --exclude 'certs' --exclude 'result*' /etc/nixos/ dgx-spark:~/.config/nixos/";
+        dgx-setup = "ssh dgx-spark 'mkdir -p ~/bin && curl -fsSL https://github.com/DavHau/nix-portable/releases/latest/download/nix-portable-\$(uname -m) > ~/bin/nix-portable && chmod +x ~/bin/nix-portable && (grep -q nix-portable ~/.bashrc 2>/dev/null || echo \"alias myenv=\\\"NP_GIT=\\\\\$(which git 2>/dev/null) ~/bin/nix-portable nix develop --no-write-lock-file ~/.config/nixos#remote\\\"\" >> ~/.bashrc)'";
+        dgx-env = "ssh -t dgx-spark 'NP_GIT=\$(which git 2>/dev/null) ~/bin/nix-portable nix develop --no-write-lock-file \$( [ -d ~/.config/nixos ] && echo ~/.config/nixos#remote || echo github:jpolog/nix-os#remote )'";
+
         # Development
         serve = "python -m http.server";
         py = "python";
@@ -412,23 +418,40 @@ with lib;
 
         echo -ne '\e[5 q'
 
-        # Tmux Sessionizer Binding
-        bindkey -s '^f' 'tmux-sessionizer\n'
+        # Tmux Sessionizer (Sesh) Binding (Ctrl+F)
+        sesh-widget() {
+          {
+            exec </dev/tty 2>/dev/null
+            exec <&1
+            tmux-sessionizer
+          } always {
+            zle reset-prompt
+          }
+        }
+        zle -N sesh-widget
+        bindkey '^f' sesh-widget
 
         # Fuzzy directory chooser (inserts path into command line)
         fzf-dir-widget() {
-          local dir=$(fd --type d --hidden --follow --exclude .git | fzf --height 40% --layout=reverse --border --inline-info --preview 'eza --tree --color=always {} | head -200')
+          local dir=$(fd --type d --hidden | fzf --scheme=path --height 40% --layout=reverse --border --inline-info --preview 'eza --tree --color=always {} | head -200')
           if [ -n "$dir" ]; then
             LBUFFER="''${LBUFFER}''${dir}"
           fi
           zle reset-prompt
         }
         zle -N fzf-dir-widget
-        bindkey '^t' fzf-dir-widget # Since user asked "like what Ctrl+t does for files", I'll use Ctrl+t if it's free, but Ctrl+t is file widget.
-        # Wait, fzf's CTRL-T is already for files. Maybe CTRL-G?
-        # The user said "a way to fuzzy choose whatever directory, like what Ctrl+t does for files"
-        # I'll use ALT-C for insertion? No, ALT-C is CD.
-        # Let's use CTRL-G.
+        # Ctrl+G picks a directory; Ctrl+T stays fzf's file picker
+
+        # Alt+T (sent by kmonad: hold k + t): file search over all of $HOME
+        fzf-home-file-widget() {
+          local file=$(fd --type f --hidden --base-directory "$HOME" | fzf --scheme=path --height 40% --layout=reverse --border --inline-info --preview "bat --color=always --line-range :500 $HOME/{}")
+          if [ -n "$file" ]; then
+            LBUFFER="''${LBUFFER}''${(q)HOME}/''${(q)file}"
+          fi
+          zle reset-prompt
+        }
+        zle -N fzf-home-file-widget
+        bindkey '^[t' fzf-home-file-widget
         bindkey '^g' fzf-dir-widget
 
         bindkey '^R' history-incremental-search-backward

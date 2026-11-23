@@ -2,6 +2,7 @@
 
 {
   imports = [
+    ./bluetooth-audio.nix
     ./hdmi-audio.nix
     ./hyprsunset.nix
     ./mako.nix

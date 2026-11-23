@@ -12,11 +12,11 @@ hosts:
 
 # Rebuild and activate this machine.
 switch:
-    sudo nh os switch .
+    nh os switch .
 
 # Build this machine without activating, then show what would change.
 test:
-    sudo nh os build .
+    nh os build .
     nvd diff /run/current-system result
 
 # Evaluate every host - catches a host breaking on a nixpkgs bump. CI runs this.
@@ -67,6 +67,60 @@ update:
 tree host="ares":
     nix-tree ".#nixosConfigurations.{{host}}.config.system.build.toplevel"
 
+# Pick the Ollama Cloud account omp uses (1 or 2; keys in sops). No argument: show the current one.
+omp-account n="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    f="${XDG_STATE_HOME:-$HOME/.local/state}/omp/ollama-account"
+    if [ -z "{{n}}" ]; then
+        echo "omp Ollama account: $(tr -d '[:space:]' < "$f" 2>/dev/null || echo 1)"
+        exit 0
+    fi
+    case "{{n}}" in 1|2) ;; *) echo "use 1 or 2" >&2; exit 1 ;; esac
+    mkdir -p "$(dirname "$f")"
+    printf '%s\n' "{{n}}" > "$f"
+    echo "omp will use Ollama account {{n}} from its next start (OMP_OLLAMA_ACCOUNT=N overrides per run)"
+
 gc days="30":
     sudo nix-collect-garbage --delete-older-than {{days}}d
     nix-collect-garbage --delete-older-than {{days}}d
+
+# Switch omp's model roles. No argument: pick interactively (fzf with a live preview); with a name (ollama|claude|hybrid): apply directly.
+omp-profile name="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir=/etc/nixos/pi-agent-data/agent
+    cfg="$dir/config.yml"
+    name="{{name}}"
+    norm() { yq -o=json -I=0 'sort_keys(.)' "$1"; }
+    # Which profile matches what config.yml currently holds ("custom" if none).
+    current=custom
+    cur_json="$(yq -o=json -I=0 '.modelRoles | sort_keys(.)' "$cfg")"
+    for f in "$dir"/profiles/*.yml; do
+        [ "$(norm "$f")" = "$cur_json" ] && current="$(basename "$f" .yml)"
+    done
+    if [ -z "$name" ]; then
+        names=$(ls "$dir/profiles" | sed 's/\.yml$//')
+        if [ -t 0 ] && [ -t 1 ] && command -v fzf >/dev/null; then
+            name=$(echo "$names" | sed "s/^$current\$/& (current)/" | fzf \
+                --prompt='omp profile > ' --height=~60% --border --reverse \
+                --header="current: $current   enter=apply  esc=cancel" \
+                --preview="cat $dir/profiles/{1}.yml" \
+                --preview-window=right,60% \
+                --preview-label=' roles ' \
+                | sed 's/ (current)$//') || { echo "cancelled"; exit 0; }
+        elif [ -t 0 ]; then
+            echo "current: $current"
+            PS3="profile> "
+            select name in $names; do [ -n "$name" ] && break; done
+        else
+            echo "current: $current   (profiles: $(echo $names))"
+            exit 0
+        fi
+    fi
+    p="$dir/profiles/$name.yml"
+    [ -f "$p" ] || { echo "unknown profile '$name'" >&2; exit 1; }
+    yq -i '.modelRoles = load("'"$p"'")' "$cfg"
+    echo "omp profile: $current -> $name (applies to the next omp start)"
+    yq '.modelRoles' "$cfg" | grep -v '^ *#' | column -t -s:
+

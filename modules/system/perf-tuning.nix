@@ -10,10 +10,12 @@
   # Enable fwupd for firmware updates
   services.fwupd.enable = true;
   
-  # Enable smartd for disk monitoring
+  # Enable smartd for disk monitoring. autodetect is mkDefault so a host that
+  # pins devices by serial (apollo's storage.nix does, for SAT passthrough) can
+  # turn it off without a conflicting definition.
   services.smartd = {
-    enable = true;
-    autodetect = true;
+    enable = lib.mkDefault true;
+    autodetect = lib.mkDefault true;
   };
   
   # Locate database (system-wide service)

@@ -1,3 +1,25 @@
 test_env/
 result
 .antigravitycli/
+
+# omp provider credentials (sops-managed elsewhere; never commit)
+pi-agent-data/agent/.env
+
+# Upstream catalog mirrors (managed via sync-catalog.sh)
+pi-agent-data/library/catalog/upstream/
+pi-agent-data/agent-archive-154.tar.gz
+
+# Runtime agent databases, caches, and ephemeral state
+pi-agent-data/**/*.db*
+pi-agent-data/**/cache/
+pi-agent-data/run/
+pi-agent-data/agent/memories/mnemopi/
+pi-agent-data/agent/sessions/
+pi-agent-data/agent/terminal-sessions/
+pi-agent-data/models.local.json
+pi-agent-data/gpu_cache.json
+pi-agent-data/marketplaces.json
+pi-agent-data/plugins/
+.omp/
+
+

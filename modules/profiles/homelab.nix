@@ -25,7 +25,6 @@ with lib;
     # Headless server — no GUI
     services.xserver.enable = false;
     services.displayManager.enable = false;
-    environment.noXlibs = mkDefault true;
 
     # Minimal documentation (save space)
     documentation = mkIf config.profiles.server.optimization.minimal {
@@ -50,8 +49,8 @@ with lib;
       extraPackages = with pkgs; [
         intel-media-driver
         intel-compute-runtime
-        vaapiIntel
-        vaapiVdpau
+        intel-vaapi-driver # renamed from vaapiIntel
+        libva-vdpau-driver # renamed from vaapiVdpau
         libvdpau-va-gl
       ];
     };

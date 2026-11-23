@@ -147,6 +147,11 @@ All are gated on `home.profiles.desktop.enable && home.profiles.desktop.environm
 | `Super+1-0` | Switch workspace 1–10 |
 | `Super+Shift+1-0` | Move window to workspace |
 | `Super+S` | Toggle special workspace "magic" |
+| `Super+A` | Start warpd hint mode; press Escape to exit |
+| `Super+Shift+A` | Stop warpd and clear its overlays |
+| `Super+Alt+X` | Start warpd hint mode |
+| `Super+Alt+C` | Warpd normal mode (cursor navigation, hjkl) |
+| `Super+Alt+G` | Warpd grid mode |
 | `Super+Escape` | Noctalia session menu |
 | `Print` | Screenshot region (grimblast) |
 | `Shift+Print` | Screenshot full screen |
@@ -350,7 +355,21 @@ To add Matugen templates for new apps, add entries under `xdg.configFile."matuge
 
 ### Adjust monitor layout
 
-Edit the `monitor` list in `home/hyprland/hyprland.nix`. Format: `"output,resolution@refresh,position,scale,transform"`.
+Layouts are named profiles in `home/hyprland/monitor-layout.nix`:
+
+- `screens` — how each known screen is driven (mode, scale, rotation). External screens are matched by description (`hyprctl monitors all -j | jq '.[].description'`), because outputs behind the USB-C hub change `DP-n` with the port.
+- `profiles` — where each screen sits (`"XxY"` in logical pixels, after scale and rotation) or `"off"`.
+
+Hyprland runs `monitor-layout event` on every hotplug and config reload. It applies the profile whose screens are exactly the connected ones. With no match, screens go in a gapless row with the laptop first. Unknown screens are always appended to the right, never hidden.
+
+```
+monitor-layout list      # profiles
+monitor-layout status    # active profile and where every screen is
+monitor-layout office    # pick a profile by hand (kept until screens are plugged/unplugged)
+monitor-layout auto      # back to automatic
+```
+
+`lid-display`, `display-power` and `sunshine-headless-disconnect` re-enable outputs through `monitor-enable`, which uses the active profile. Never re-enable an output with `position = 'auto'`: that appends it after every other screen and leaves gaps the cursor cannot cross. The script stands aside while a HEADLESS output exists (Moonlight session or server mode).
 
 ### Change default applications
 

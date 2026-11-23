@@ -33,11 +33,6 @@
       url = "github:hyprwm/hyprsunset";
     };
 
-    quickshell = {
-      url = "git+https://github.com/outfoxxed/quickshell";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     noctalia = {
       url = "github:noctalia-dev/noctalia-shell";
     };
@@ -82,12 +77,22 @@
   outputs = { self, nixpkgs, nixpkgs-stable, home-manager, nix-index-database, firefox-addons, sops-nix, nix-flatpak, autofirma-nix, disko, ...}@inputs:
     let
       system = "x86_64-linux";
+      supportedSystems = [ "x86_64-linux" "aarch64-linux" ];
+      forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
+      pkgsFor = forAllSystems (sys: import nixpkgs {
+        system = sys;
+        config.allowUnfree = true;
+      });
       
       # Import pkgs for dev shells and overlays
-      pkgs = import nixpkgs {
-        inherit system;
-        config.allowUnfree = true;
-      };
+      pkgs = pkgsFor.${system};
+
+      # Spanish gov certificate tools (AutoFirma is a Home Manager module, see
+      # home/programs/firefox.nix). DNIeRemote is intentionally not imported:
+      # it is a vendor binary that needs the EOL openssl_1_1.
+      autofirmaModules = [
+        autofirma-nix.nixosModules.configuradorfnmt
+      ];
 
       # Create overlays
       overlays = [
@@ -143,6 +148,8 @@
               ./home/programs
               ./home/services
               ./home/shell
+              # Declares programs.autofirma (enabled in home/programs/firefox.nix)
+              autofirma-nix.homeManagerModules.autofirma
             ];
             
             # Make home-manager activation more verbose and resilient
@@ -167,8 +174,7 @@
           };
           modules = sharedModules ++ [
             nix-flatpak.nixosModules.nix-flatpak
-            autofirma-nix.nixosModules.configuradorfnmt
-            autofirma-nix.nixosModules.dnieremote
+          ] ++ autofirmaModules ++ [
             ./hosts/ares/configuration.nix
           ];
         };
@@ -181,7 +187,7 @@
           };
           modules = sharedModules ++ [
             nix-flatpak.nixosModules.nix-flatpak
-            autofirma-nix.nixosModules.configuradorfnmt
+          ] ++ autofirmaModules ++ [
             ./hosts/janus/configuration.nix
           ];
         };
@@ -226,7 +232,7 @@
       # Development Shells
       # ========================================================================
       
-      devShells.${system} = import ./dev-shells { inherit pkgs; };
+      devShells = forAllSystems (sys: import ./dev-shells { pkgs = pkgsFor.${sys}; });
 
       # ========================================================================
       # Container images

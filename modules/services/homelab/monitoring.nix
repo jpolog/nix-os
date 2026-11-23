@@ -172,55 +172,62 @@ in
   };
 
   # ---------------------------------------------------------------------------
-  # PROMTAIL — Ships logs to Loki
+  # ALLOY — Ships logs to Loki (replaces promtail)
   # ---------------------------------------------------------------------------
-  services.promtail = {
-    enable = true;
-    configuration = {
-      server = {
-        http_listen_port = 9080;
-        grpc_listen_port = 0;
-      };
+  # promtail reached end of life and its NixOS module was removed. Grafana Alloy
+  # is the supported successor and speaks the same Loki push API, so Loki, its
+  # retention and the Grafana dashboards are untouched by this swap.
+  #
+  # Alloy takes a config directory rather than a structured Nix attrset, so the
+  # config lives in environment.etc below. The module already adds alloy to the
+  # systemd-journal group, so the journal scrape needs no extra privileges.
+  services.alloy.enable = true;
 
-      clients = [{
-        url = "http://127.0.0.1:3100/loki/api/v1/push";
-      }];
+  environment.etc."alloy/config.alloy".text = ''
+    // Same endpoint promtail pushed to.
+    loki.write "local" {
+      endpoint {
+        url = "http://127.0.0.1:3100/loki/api/v1/push"
+      }
+    }
 
-      scrape_configs = [
-        {
-          job_name = "journal";
-          journal = {
-            max_age = "12h";
-            labels = {
-              job = "systemd-journal";
-              host = "apollo";
-            };
-          };
-          relabel_configs = [
-            {
-              source_labels = [ "__journal__systemd_unit" ];
-              target_label = "unit";
-            }
-            {
-              source_labels = [ "__journal__hostname" ];
-              target_label = "hostname";
-            }
-          ];
-        }
-        {
-          job_name = "containers";
-          static_configs = [{
-            targets = [ "localhost" ];
-            labels = {
-              job = "containers";
-              host = "apollo";
-              __path__ = "/var/lib/containers/storage/overlay-containers/*/userdata/ctr.log";
-            };
-          }];
-        }
-      ];
-    };
-  };
+    // promtail's relabel_configs for the journal job.
+    loki.relabel "journal" {
+      forward_to = []
+
+      rule {
+        source_labels = ["__journal__systemd_unit"]
+        target_label  = "unit"
+      }
+
+      rule {
+        source_labels = ["__journal__hostname"]
+        target_label  = "hostname"
+      }
+    }
+
+    loki.source.journal "journal" {
+      max_age       = "12h"
+      labels        = { job = "systemd-journal", host = "apollo" }
+      relabel_rules = loki.relabel.journal.rules
+      forward_to    = [loki.write.local.receiver]
+    }
+
+    // Container logs. Note these are read as a DynamicUser, so if entries stop
+    // appearing check the permissions on the overlay-containers tree first.
+    local.file_match "containers" {
+      path_targets = [{
+        __path__ = "/var/lib/containers/storage/overlay-containers/*/userdata/ctr.log",
+        job      = "containers",
+        host     = "apollo",
+      }]
+    }
+
+    loki.source.file "containers" {
+      targets    = local.file_match.containers.targets
+      forward_to = [loki.write.local.receiver]
+    }
+  '';
 
   # ---------------------------------------------------------------------------
   # UPTIME KUMA — Service reachability monitoring & status page

@@ -95,6 +95,7 @@ let
     sort "$now" > "$STATE"; rm -f "$now"
   '';
 in
+lib.mkMerge [
 {
   environment.systemPackages = [ notify notify-run smartd-notify pkgs.curl ];
 
@@ -146,18 +147,6 @@ in
     '';
   };
 
-  # Deliberately a short list. A blanket rule across every unit turns transient
-  # noise into phone buzzes, and then you stop reading them.
-  systemd.services = lib.genAttrs [
-    "btrbk-apollo"
-    "btrfs-scrub-data"
-    "btrfs-scrub-data-replica"
-    "smartd"
-    "postgresql"
-    "podman-ntfy"
-    "tailscaled"
-    "sshd"
-  ] (name: { onFailure = lib.mkAfter [ "notify-failure@${name}.service" ]; });
 
   # ---------------------------------------------------------------------------
   # SMART → ntfy. smartd's own -m flag needs a mail transport; this skips mail.
@@ -230,5 +219,23 @@ in
         };
       }];
     }];
-  };
+  };}
+
+# Failure notifications for a deliberately short list of units. A blanket rule
+# across every unit turns transient noise into phone buzzes, and then you stop
+# reading them. Kept as a separate mkMerge element because the keys are dynamic:
+# the attrset above sets systemd.services.<name> by dotted path, and Nix rejects
+# a dotted path and a whole-attribute assignment for the same key.
+{
+  systemd.services = lib.genAttrs [
+    "btrbk-apollo"
+    "btrfs-scrub-data"
+    "btrfs-scrub-data-replica"
+    "smartd"
+    "postgresql"
+    "podman-ntfy"
+    "tailscaled"
+    "sshd"
+  ] (name: { onFailure = lib.mkAfter [ "notify-failure@${name}.service" ]; });
 }
+]

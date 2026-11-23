@@ -12,5 +12,8 @@
   
   # Go development environment
   go = import ./go.nix { inherit pkgs; };
+
+  # Minimal lightweight remote environment (Neovim, Tmux, Sesh, Zsh)
+  remote = import ./remote.nix { inherit pkgs; };
 }
 

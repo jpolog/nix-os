@@ -24,6 +24,7 @@ mkUser {
       enable = true;
       editors.vscode.enable = false;
       ai.tools.claude-code.enable = true;
+      ai.tools.codex.enable = true;
     };
     creative = {
       enable = true;
@@ -104,7 +105,7 @@ mkUser {
     };
   };
 
-  extraConfig = { config, ... }: {
+    extraConfig = { config, ... }: {
 
     imports = [
 
@@ -116,9 +117,15 @@ mkUser {
 
     # Explicitly enable desktop profile and set environment
 
+    programs.ai-tools.headroom.enable = true;
+
     home.profiles.desktop.enable = true;
 
     home.profiles.desktop.environment = "hyprland";
+
+    # warpd (modal mouse) disabled 02-11: not used; a stuck `--hint` instance
+    # spun at ~99% CPU for hours. Re-enable by flipping this to true.
+    programs.warpd.enable = false;
 
     home.profiles.desktop.browsers = {
       firefox = true;
@@ -162,6 +169,7 @@ mkUser {
           identityFile = "~/.ssh/id_um";
           identitiesOnly = true;
           forwardX11 = true;
+          forwardAgent = true;
         };
         "um-machine" = {
           hostname = "155.54.180.23";

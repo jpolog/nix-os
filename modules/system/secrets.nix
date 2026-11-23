@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ... }:
+{ config, pkgs, ... }:
 
 {
   # SOPS (Secrets OPerationS) for managing encrypted secrets in git
@@ -71,10 +71,40 @@
         mode = "0400";
       };
 
-      ollama_cloud_api_key = {
+      # Ollama Cloud (ollama.com). Feeds both omp providers: the local-daemon
+      # "ollama" provider (OLLAMA_API_KEY) and the direct "ollama-cloud"
+      # provider (OLLAMA_CLOUD_API_KEY).
+      ollama_api_key = {
         owner = "jpolo";
         mode = "0400";
       };
+
+      # Second Ollama Cloud account. The omp wrapper picks account 1 or 2 from
+      # ~/.local/state/omp/ollama-account (`just omp-account N`), no rebuild needed.
+      ollama_api_key_2 = {
+        owner = "jpolo";
+        mode = "0400";
+      };
+
+      openrouter_api_key = {
+        owner = "jpolo";
+        mode = "0400";
+      };
+    };
+
+    # Provider credentials for omp (Oh My Pi), rendered to a tmpfs-backed file
+    # outside /nix/store. Sourced by the omp wrapper, never by the login shell.
+    templates."omp-env" = {
+      path = "/home/jpolo/.config/omp/env";
+      owner = "jpolo";
+      mode = "0600";
+      content = ''
+        export OLLAMA_KEY_1=${config.sops.placeholder.ollama_api_key}
+        export OLLAMA_KEY_2=${config.sops.placeholder.ollama_api_key_2}
+        export OLLAMA_API_KEY=${config.sops.placeholder.ollama_api_key}
+        export OLLAMA_CLOUD_API_KEY=${config.sops.placeholder.ollama_api_key}
+        export OPENROUTER_API_KEY=${config.sops.placeholder.openrouter_api_key}
+      '';
     };
   };
   

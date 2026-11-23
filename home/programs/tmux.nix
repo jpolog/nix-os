@@ -3,70 +3,41 @@
 with lib;
 
 let
-  # Unified Tmux Sessionizer (ThePrimeagen + Active Sessions)
+  # Advanced Tmux Sessionizer (Powered by Sesh + FZF)
+  # Discovers projects, zoxide directories, active tmux sessions, and persistent configured sessions
   tmux-sessionizer = pkgs.writeShellScriptBin "tmux-sessionizer" ''
     #!/usr/bin/env bash
+    set -eo pipefail
 
-    # 1. Gather all potential project paths
-    projects=$( (
-        find "$HOME/Projects" -mindepth 1 -maxdepth 3 -type d -not -path '*/.*' 2>/dev/null
-        find "$HOME/Documents" -mindepth 1 -maxdepth 2 -type d -not -path '*/.*' 2>/dev/null
-        echo "$HOME/.config/nixos"
-        echo "$HOME"
-    ) | grep -vE "/(node_modules|target|.git|dist|build|venv|.direnv|__pycache__)(/|$)" )
-
-    # 2. Gather active sessions
-    active_sessions=$(tmux list-sessions -F "#S" 2>/dev/null)
-
-    # 3. Combine them for fzf
-    # We add a visual indicator for active sessions
-    all_targets=$( (
-        while read -r s; do
-            [ -n "$s" ] && echo "[ACTIVE] $s"
-        done <<< "$active_sessions"
-        echo "$projects"
-    ) | sort -u )
+    # Ensure stdin is attached to a terminal (e.g. when called from a ZLE widget)
+    if [[ ! -t 0 ]]; then
+      exec < /dev/tty 2>/dev/null || exec <&1
+    fi
 
     if [[ $# -eq 1 ]]; then
-        selected=$1
-    else
-        selected=$(echo "$all_targets" | fzf --header="Select Project or Active Session")
+      exec ${pkgs.sesh}/bin/sesh connect "$1"
     fi
 
-    if [[ -z $selected ]]; then
-        exit 0
-    fi
+    # Interactive session picker with preview and live source switching
+    # Keybindings:
+    #   ctrl-a: all sessions & directories (default)
+    #   ctrl-t: active tmux sessions
+    #   ctrl-g: configured / saved sessions (from ~/.config/sesh/sesh.toml)
+    #   ctrl-x: zoxide recent directories
+    #   ctrl-d: kill selected tmux session
+    session=$(${pkgs.sesh}/bin/sesh list --icons | ${pkgs.fzf}/bin/fzf --height 65% --reverse --ansi \
+      --border-label ' ⚡ Sesh / Tmux Sessionizer ' \
+      --prompt '⚡ ' \
+      --header ' ^a all │ ^t tmux │ ^g configs │ ^x zoxide │ ^d kill ' \
+      --bind 'tab:down,btab:up' \
+      --bind 'ctrl-a:change-prompt(⚡ )+reload(${pkgs.sesh}/bin/sesh list --icons)' \
+      --bind 'ctrl-t:change-prompt(🪟 )+reload(${pkgs.sesh}/bin/sesh list -t --icons)' \
+      --bind 'ctrl-g:change-prompt(⚙️ )+reload(${pkgs.sesh}/bin/sesh list -c --icons)' \
+      --bind 'ctrl-x:change-prompt(📁 )+reload(${pkgs.sesh}/bin/sesh list -z --icons)' \
+      --bind 'ctrl-d:execute(tmux kill-session -t {2..} 2>/dev/null)+change-prompt(⚡ )+reload(${pkgs.sesh}/bin/sesh list --icons)')
 
-    # Handle the [ACTIVE] prefix if present
-    if [[ "$selected" =~ ^\[ACTIVE\]\  ]]; then
-        selected_name=$(echo "$selected" | sed 's/^\[ACTIVE\] //')
-        # For active sessions, we don't need a path, we just attach/switch
-        if [[ -z $TMUX ]]; then
-            tmux attach-session -t "$selected_name"
-        else
-            tmux switch-client -t "$selected_name"
-        fi
-        exit 0
-    fi
-
-    # Standard path-based logic
-    selected_name=$(basename "$selected" | tr . _)
-    tmux_running=$(pgrep tmux)
-
-    if [[ -z $TMUX ]] && [[ -z $tmux_running ]]; then
-        tmux new-session -s "$selected_name" -c "$selected"
-        exit 0
-    fi
-
-    if ! tmux has-session -t="$selected_name" 2> /dev/null; then
-        tmux new-session -ds "$selected_name" -c "$selected"
-    fi
-
-    if [[ -z $TMUX ]]; then
-        tmux attach-session -t "$selected_name"
-    else
-        tmux switch-client -t "$selected_name"
-    fi
+    [[ -z "$session" ]] && exit 0
+    exec ${pkgs.sesh}/bin/sesh connect "$session"
   '';
 
   # Power user kill session tool
@@ -286,7 +257,37 @@ in
       '';
     };
 
+    xdg.configFile."sesh/sesh.toml".text = ''
+      [default_session]
+      preview_command = "${pkgs.eza}/bin/eza --all --git --icons --color=always {} 2>/dev/null || ls -la {}"
+
+      [[session]]
+      name = "NixOS Config"
+      path = "/etc/nixos"
+      startup_command = "nvim"
+
+      [[session]]
+      name = "AI Workspace"
+      path = "~"
+      startup_command = "codex"
+
+      [[session]]
+      name = "System Monitor"
+      path = "~"
+      startup_command = "btop"
+
+      [[session]]
+      name = "Projects"
+      path = "~/Projects"
+
+      [[session]]
+      name = "Documents"
+      path = "~/Documents"
+    '';
+
     home.packages = [ 
+      pkgs.sesh
+      pkgs.tmuxp
       tmux-sessionizer 
       tmux-killer
       ts-tools

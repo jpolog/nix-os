@@ -7,6 +7,7 @@ let
   browserPkg =
     if config.home.profiles.desktop.browsers.chrome then pkgs.google-chrome
     else if config.home.profiles.desktop.browsers.chromium then pkgs.chromium
+    else if config.programs.firefox.enable then config.programs.firefox.package
     else pkgs.firefox;
   browserExec =
     if config.home.profiles.desktop.browsers.chrome then "${browserPkg}/bin/google-chrome-stable --app="
@@ -138,9 +139,10 @@ in
   };
 
   config = mkIf cfg.enable {
-    # Ensure the selected browser is available as the runner
+    # Ensure the selected browser is available as the runner (avoid duplicate if managed by programs)
     home.packages =
-      [ browserPkg ] ++ mapAttrsToList mkAppWindowLauncher cfg.appWindows;
+      (optional (!config.programs.firefox.enable && !config.programs.chromium.enable) browserPkg)
+      ++ mapAttrsToList mkAppWindowLauncher cfg.appWindows;
 
     xdg.desktopEntries = mapAttrs
       (key: app: {

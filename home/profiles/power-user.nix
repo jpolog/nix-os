@@ -164,13 +164,13 @@ in
       fi
       chown jpolo:users "$KNOWLEDGE_BASE_FILE" || true
 
-      # PhD -> Light Mode
+      # PhD -> Catppuccin Dark Mode
       PHD_FILE="/home/jpolo/Vault/phd/.obsidian/appearance.json"
       if [ -f "$PHD_FILE" ]; then
-        ${pkgs.jq}/bin/jq '.theme = "moonstone"' "$PHD_FILE" > "$PHD_FILE.tmp" && mv "$PHD_FILE.tmp" "$PHD_FILE"
+        ${pkgs.jq}/bin/jq '.theme = "obsidian" | .cssTheme = "Catppuccin"' "$PHD_FILE" > "$PHD_FILE.tmp" && mv "$PHD_FILE.tmp" "$PHD_FILE"
       else
         mkdir -p "$(dirname "$PHD_FILE")"
-        echo '{"theme":"moonstone"}' > "$PHD_FILE"
+        echo '{"theme":"obsidian","cssTheme":"Catppuccin"}' > "$PHD_FILE"
       fi
       chown jpolo:users "$PHD_FILE" || true
     '';
