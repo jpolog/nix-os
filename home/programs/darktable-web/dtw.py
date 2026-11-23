@@ -10,7 +10,11 @@ Config:        $XDG_CONFIG_HOME/dtw/config.json  (servers, library, darktable pa
 Token:         $XDG_CONFIG_HOME/dtw/token        (mode 600; `dtw login`)
 """
 import argparse, base64, getpass, hashlib, io, json, os, re, shutil, sqlite3, subprocess, sys, tempfile, time, uuid, zipfile
-import urllib.error, urllib.parse, urllib.request
+import http.client, socket, urllib.error, urllib.parse, urllib.request
+
+# Network hiccups worth waiting out (e.g. the server's container being rebuilt): ~2 min in total.
+TRANSIENT = (urllib.error.URLError, ConnectionError, TimeoutError, socket.timeout, http.client.HTTPException)
+RETRY_WAITS = (2, 5, 10, 20, 30, 45)
 import xml.etree.ElementTree as ET
 
 HOME = os.path.expanduser("~")
@@ -132,6 +136,18 @@ class Server:
         die("ningún servidor responde:\n  " + "\n  ".join(errs))
 
     def call(self, path, method="GET", body=None, raw=False, headers=None, timeout=600):
+        waits = list(RETRY_WAITS) if method == "GET" else []     # only idempotent requests are retried
+        while True:
+            try:
+                return self._call(path, method, body, raw, headers, timeout)
+            except RuntimeError as e:
+                if not waits or not getattr(e, "transient", False):
+                    raise
+                w = waits.pop(0)
+                info(f"  {e}; reintento en {w} s…")
+                time.sleep(w)
+
+    def _call(self, path, method, body, raw, headers, timeout):
         try:
             with urllib.request.urlopen(self._req(self.base, path, method, body, headers), timeout=timeout) as r:
                 data = r.read()
@@ -143,10 +159,12 @@ class Server:
             except ValueError:
                 pass
             err = RuntimeError(f"servidor: {msg} (HTTP {e.code})")
-            err.code = e.code
+            err.code, err.transient = e.code, e.code in (502, 503, 504)
             raise err
-        except urllib.error.URLError as e:
-            raise RuntimeError(f"servidor: {e.reason}")
+        except TRANSIENT as e:
+            err = RuntimeError(f"servidor: {getattr(e, 'reason', e)}")
+            err.code, err.transient = None, True
+            raise err
 
     def download(self, path, dst, size, sha, quiet=False):
         """Resumable download to dst (verified against sha256, atomically renamed). Never touches dst until verified."""
@@ -158,7 +176,8 @@ class Server:
             os.remove(part)
             have = 0
         for attempt in (0, 1):
-            if have < size or size == 0:
+            waits = list(RETRY_WAITS)
+            while have < size or size == 0:
                 hdr = {"Range": f"bytes={have}-"} if have else {}
                 try:
                     with urllib.request.urlopen(self._req(self.base, path, headers=hdr), timeout=60) as r:
@@ -172,11 +191,26 @@ class Server:
                                     break
                                 f.write(chunk)
                                 left -= len(chunk)
+                    if left > 0 and size:
+                        raise ConnectionError("la conexión se cortó a mitad de descarga")
+                    break
                 except urllib.error.HTTPError as e:
                     if e.code == 416:
-                        pass
-                    else:
+                        break
+                    if e.code not in (502, 503, 504) or not waits:
                         raise RuntimeError(f"descarga {path}: HTTP {e.code}")
+                    err = f"HTTP {e.code}"
+                except TRANSIENT as e:                   # server restarting, Wi-Fi blip…: wait and resume
+                    if not waits:
+                        raise RuntimeError(f"descarga {path}: {getattr(e, 'reason', e)} (tras varios reintentos)")
+                    err = getattr(e, "reason", e)
+                w = waits.pop(0)
+                if not quiet:
+                    info(f"  conexión interrumpida ({err}); reintento en {w} s…")
+                time.sleep(w)
+                have = os.path.getsize(part) if os.path.exists(part) else 0
+                if size == 0:
+                    have = 0
             if sha256_file(part) == sha:
                 os.replace(part, dst)
                 return
@@ -360,6 +394,31 @@ def pick_versions(m, a):
     return [max(done, key=lambda v: v["created"])["id"]] if done else ["orig"]
 
 
+def xmp_unsafe(data):
+    """Reason string when a pulled XMP would crash/misrender darktable, else None: a history with a module instance
+    (multi_priority > 0) needs iop_order_version="0" and an iop_order_list that places it; older servers did not
+    write one ("cannot get iop-order for X instance N", and the desktop darktable can segfault)."""
+    t = data.decode("utf-8", "replace") if isinstance(data, bytes) else data
+    m = re.search(r"<darktable:history>\s*<rdf:Seq>(.*?)</rdf:Seq>", t, re.S)
+    he = re.search(r'darktable:history_end="(\d+)"', t)
+    if not m:
+        return None
+    lis = re.findall(r"<rdf:li\b.*?/>", m.group(1), re.S)[:int(he.group(1)) if he else None]
+    multi = [re.search(r'darktable:operation="([^"]*)"', x).group(1) for x in lis
+             if re.search(r'darktable:multi_priority="[1-9]\d*"', x) and re.search(r'darktable:operation="([^"]*)"', x)]
+    if not multi:
+        return None
+    ov = re.search(r'darktable:iop_order_version="(\d+)"', t)
+    ol = re.search(r'darktable:iop_order_list="([^"]+)"', t)
+    if ov and ov.group(1) == "0" and ol:
+        toks = ol.group(1).split(",")
+        listed = {(toks[i], toks[i + 1]) for i in range(0, len(toks) - 1, 2)}
+        lost = [x for x in lis if re.search(r'darktable:multi_priority="([1-9]\d*)"', x)
+                and (re.search(r'darktable:operation="([^"]*)"', x).group(1), re.search(r'darktable:multi_priority="(\d+)"', x).group(1)) not in listed]
+        return None if not lost else "su lista de orden de módulos no incluye todas las instancias"
+    return "usa instancias múltiples de módulos (" + ", ".join(sorted(set(multi))) + ") sin lista de orden de módulos"
+
+
 def cmd_pull(a, cfg, quiet=False):
     pid = check_pid(a.pid)
     for v in a.vid or []:
@@ -429,6 +488,10 @@ def cmd_pull(a, cfg, quiet=False):
             remote = srv.call(f"/api/remote/file/{pid}/{ent['xmp']}", raw=True)
             if hashlib.sha256(remote).hexdigest() != xf["sha256"]:
                 die(f"{img_name}.xmp: suma sha256 incorrecta")
+            bad = xmp_unsafe(remote)
+            if bad:
+                die(f"{img_name}.xmp no se coloca: {bad}. Eso hace que darktable falle al abrirla. "
+                    "Actualiza el servidor darktable-web (versión con lista de orden de módulos) y vuelve a hacer `dtw pull`.")
             if os.path.exists(xp):
                 cur = hist_key(xp)
                 pulled = (st["images"].get(img_name) or {}).get("xmp_hist")
