@@ -8,8 +8,9 @@ Enabled with `programs.darktable-web.enable = true;` (see `home/programs/darktab
 1. In the web UI: Ajustes -> Equipos de edicion -> add a device (e.g. `ares`). The token is shown once.
 2. On ares: `dtw login` and paste it (stored in `~/.config/dtw/token`, mode 600; not in the repo).
 3. `dtw sync-luts` (HaldCLUT folder, incremental; also sets the darktablerc key below).
-4. Open darktable once, close it, then `dtw sync-styles` (writes the server's styles into `~/.config/darktable/data.db`;
-   it only replaces styles with the same name and never removes yours).
+4. Open darktable once, close it, then `dtw sync-styles` (writes the server's styles into `~/.config/darktable/data.db`,
+   only while darktable is closed, after a backup `data.db.dtw-bak-*`; it only ever replaces/removes styles that it
+   imported itself: a style of yours with the same name is skipped with a warning unless `--replace-own`).
 
 ## Daily use
 
@@ -23,7 +24,9 @@ Enabled with `programs.darktable-web.enable = true;` (see `home/programs/darktab
 
 Projects live in `~/Pictures/darktable-web/<name>__<pid>/` with a `.dtw.json` state file. Local edits are never
 overwritten: `dtw pull` refuses to replace a modified XMP unless `--force` (which backs it up first).
-Inside darktable, the lighttable right panel has a "darktable-web" module (list / bring project / send to server).
+Inside darktable, the lighttable right panel has a "darktable-web" module (list / bring project / send to server). It is
+loaded from `luarc` with `pcall(require, "dtweb")` (added by `dtw configure`), does nothing at startup and runs `dtw`
+through `darktable.control.execute`, so a missing `dtw` or an unreachable server never blocks or breaks darktable.
 
 ## darktablerc keys (kept by `dtw configure`, run on every home-manager activation while darktable is closed)
 

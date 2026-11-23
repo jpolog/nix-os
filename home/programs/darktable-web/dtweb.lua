@@ -1,23 +1,66 @@
 --[[
   darktable-web: lighttable module to bring projects from the homelab server (apollo) and send edits back.
   All the work is done by the `dtw` command line client (path substituted by home-manager); this file only
-  wires two buttons to it. Loaded from ~/.config/darktable/luarc with:  require "dtweb"
+  wires buttons to it. Loaded from ~/.config/darktable/luarc with:  pcall(require, "dtweb")
 
-  Tested against the darktable 5.6 Lua API (dt.register_lib / dt.new_widget / dt.database.import).
+  darktable 5.6 Lua API (https://docs.darktable.org/lua/stable/):
+    - dt.register_lib(plugin_name, name, expandable, resettable, containers, widget, view_enter, view_leave)
+    - dt.control.execute(cmd) runs `sh -c cmd` WITHOUT blocking darktable (io.popen would hold the Lua lock and
+      freeze every other script/event while a RAW downloads), so output goes to a temp file that we read afterwards
+    - dt.database.import(dir) is non-blocking for a directory and returns the film
+  Nothing runs at load time except building the widgets: no network, no dtw call; if dtw is missing or the
+  server is down only the button that was pressed reports it.
 ]]
-local dt = require "darktable"
+local ok_dt, dt = pcall(require, "darktable")
+if not ok_dt then return end
+
 local DTW = "@DTW@"
 
 local function sh(s)
   return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
 end
 
-local function run(cmd)
-  local p = io.popen(cmd .. " 2>&1")
-  if not p then return false, "no se pudo ejecutar dtw" end
-  local out = p:read("*a") or ""
-  local ok = p:close()
-  return ok and true or false, out
+local function msg(s)
+  pcall(dt.print, "darktable-web: " .. tostring(s))
+end
+
+local function log(s)
+  pcall(dt.print_log, "darktable-web: " .. tostring(s))
+end
+
+-- run `dtw <args>` without blocking darktable; -> ok, output
+local busy = false
+local function run(args)
+  local f = io.open(DTW, "r")
+  if not f then return false, "no se encuentra dtw (" .. DTW .. ")" end
+  f:close()
+  local tmp = os.tmpname()
+  local rc = dt.control.execute(DTW .. " " .. args .. " >" .. sh(tmp) .. " 2>&1 </dev/null")
+  local out = ""
+  local h = io.open(tmp, "r")
+  if h then
+    out = h:read("*a") or ""
+    h:close()
+  end
+  os.remove(tmp)
+  return rc == 0, out
+end
+
+-- one dtw call at a time (double clicks), errors never escape into darktable
+local function guarded(fn)
+  return function(...)
+    if busy then
+      msg("espera, hay una operación en curso")
+      return
+    end
+    busy = true
+    local ok, err = pcall(fn, ...)
+    busy = false
+    if not ok then
+      msg("error: " .. tostring(err))
+      log(tostring(err))
+    end
+  end
 end
 
 local function last_line(s)
@@ -43,16 +86,15 @@ local projects = {}
 
 local combo = dt.new_widget("combobox") {
   label = "proyecto",
-  tooltip = "proyectos del servidor (pulsa «Actualizar»)",
-  selected = 1,
-  "(pulsa Actualizar)",
+  tooltip = "proyectos del servidor (pulsa «Actualizar lista»)",
+  "(pulsa Actualizar lista)",
 }
 
-local function refresh()
-  dt.print("darktable-web: consultando el servidor…")
-  local ok, out = run(DTW .. " list --tsv")
+local refresh = guarded(function()
+  msg("consultando el servidor…")
+  local ok, out = run("list --tsv")
   if not ok then
-    dt.print("darktable-web: " .. last_line(out))
+    msg(last_line(out))
     return
   end
   projects = parse_projects(out)
@@ -63,28 +105,32 @@ local function refresh()
     for i, p in ipairs(projects) do combo[i] = p.label end
   end
   combo.selected = 1
-  dt.print("darktable-web: " .. #projects .. " proyecto(s)")
-end
+  msg(#projects .. " proyecto(s)")
+end)
 
-local function pull()
+local pull = guarded(function()
   local p = projects[combo.selected or 1]
   if not p then
-    dt.print("darktable-web: pulsa Actualizar y elige un proyecto")
+    msg("pulsa «Actualizar lista» y elige un proyecto")
     return
   end
-  dt.print("darktable-web: trayendo " .. p.label .. "…")
-  local ok, out = run(DTW .. " pull " .. sh(p.pid) .. " --json")
+  msg("trayendo " .. p.label .. "…")
+  local ok, out = run("pull " .. sh(p.pid) .. " --json")
   if not ok then
-    dt.print("darktable-web: " .. last_line(out))
-    dt.print_error("dtw pull: " .. out)
+    msg(last_line(out))
+    log("dtw pull: " .. out)
     return
   end
   local folder = last_line(out)
-  local img = dt.database.import(folder)
-  dt.print("darktable-web: importado " .. folder .. (img and "" or " (ya estaba en la biblioteca)"))
-end
+  if folder == "" or not folder:match("^/") then
+    msg("respuesta inesperada de dtw: " .. folder)
+    return
+  end
+  dt.database.import(folder)
+  msg("importando " .. folder)
+end)
 
--- project folder of the current selection (or of the first image of the collection) -> `dtw push <folder>`
+-- project folder of the images acted on (hovered/selected), or of the first image of the collection
 local function current_folder()
   local imgs = dt.gui.action_images
   if (not imgs) or #imgs == 0 then imgs = dt.gui.selection() end
@@ -98,21 +144,18 @@ end
 
 local export_local = false
 
-local function push()
+local push = guarded(function()
   local folder = current_folder()
   if not folder then
-    dt.print("darktable-web: selecciona una imagen del proyecto")
+    msg("selecciona una imagen del proyecto")
     return
   end
-  -- make sure the sidecars on disk are current before we read them
-  for _, img in ipairs(dt.gui.action_images or {}) do
-    pcall(function() img:write_sidecar_files() end)
-  end
-  dt.print("darktable-web: enviando…")
-  local ok, out = run(DTW .. " push " .. sh(folder) .. (export_local and " --export" or ""))
-  dt.print("darktable-web: " .. last_line(out))
-  if not ok then dt.print_error("dtw push: " .. out) end
-end
+  -- darktable writes the sidecars itself (write_sidecar_files = after edit, set by `dtw configure`)
+  msg("enviando…")
+  local ok, out = run("push " .. sh(folder) .. (export_local and " --export" or ""))
+  msg(last_line(out))
+  if not ok then log("dtw push: " .. out) end
+end)
 
 local chk = dt.new_widget("check_button") {
   label = "usar mi export (render local)",
@@ -125,13 +168,16 @@ local widget = dt.new_widget("box") {
   orientation = "vertical",
   combo,
   dt.new_widget("button") { label = "Actualizar lista", clicked_callback = refresh },
-  dt.new_widget("button") { label = "Traer proyecto…", clicked_callback = pull },
+  dt.new_widget("button") { label = "Traer proyecto", clicked_callback = pull },
   chk,
   dt.new_widget("button") { label = "Enviar al servidor", clicked_callback = push },
 }
 
-dt.register_lib("darktable_web", "darktable-web", true, false,
+local ok, err = pcall(dt.register_lib, "darktable_web", "darktable-web", true, false,
   { [dt.gui.views.lighttable] = { "DT_UI_CONTAINER_PANEL_RIGHT_CENTER", 100 } },
-  widget)
-
-dt.print_log("darktable-web loaded (Lua API " .. tostring(dt.configuration.api_version_string) .. ")")
+  widget, nil, nil)
+if ok then
+  log("loaded (Lua API " .. tostring(dt.configuration.api_version_string) .. ")")
+else
+  log("register_lib failed: " .. tostring(err))
+end

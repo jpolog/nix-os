@@ -12,8 +12,11 @@ let
   cfg = config.programs.darktable-web;
 
   # nixpkgs-unstable (locked 2026-11) ships 5.6.0; the server's darktable-cli is 5.6.2. Same minor, so history/XMP are
-  # compatible either way; this overrides only version+src (nixpkgs applies no patches to darktable) so the two match
-  # exactly. Set exactVersion = false to use the binary-cached nixpkgs build instead.
+  # compatible either way; this overrides only version+src so the two match exactly. Checked against the locked
+  # package.nix: no patches, postPatch only touches tools/generate_styles_string.sh (present in 5.6.2), the release
+  # tarball bundles rawspeed/LibRaw/lua-scripts like 5.6.0's, and 5.6.0 -> 5.6.2 changes no CMake option or dependency
+  # (only a Windows manifest). versionCheckHook picks up the overridden version. Hash = sha256 of the official tarball.
+  # Set exactVersion = false to use the binary-cached nixpkgs build instead (no local compile).
   darktable =
     if cfg.exactVersion then
       pkgs.darktable.overrideAttrs (old: rec {
@@ -77,8 +80,9 @@ in
     # darktablerc / luarc are rewritten by darktable itself, so they are not symlinks: `dtw configure` sets only the keys
     # it cares about (write_sidecar_files, run_crawler_on_start, lut3d def_path) and the `require "dtweb"` line, and skips
     # everything while darktable is running (it would overwrite the file on exit).
+    # offline (never contacts the server) and never fails the activation
     home.activation.dtwConfigure = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      run ${dtw}/bin/dtw configure --quiet || true
+      run ${dtw}/bin/dtw configure --quiet </dev/null || true
     '';
   };
 }
