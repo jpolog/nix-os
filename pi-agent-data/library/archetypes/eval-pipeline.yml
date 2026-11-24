@@ -1,0 +1,14 @@
+name: eval-pipeline
+description: Model evaluation pipelines, dataset inspection, benchmark harnesses, and data analysis.
+agents:
+  - explore
+  - eval-runner
+  - dataset-inspector
+  - data-analyst
+  - pipeline-debugger
+  - annotator
+  - test-runner
+  - reviewer
+skills:
+  - memory-routing
+mcpServers: {}

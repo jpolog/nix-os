@@ -1,186 +1,106 @@
-modelRoles: 
-  default: ollama/glm-5.1:cloud:high
-  smol: ollama/devstral-small-2:24b-cloud
-  slow: ollama/glm-5.1:cloud
-  plan: ollama/glm-5.1:cloud
-theme: 
+modelRoles:
+  default: ollama-cloud/mimo-v2.6-pro:medium
+  plan: ollama-cloud/mimo-v2.6-pro:high
+  slow: anthropic/claude-opus-5-5:high
+  review: ollama-cloud/mimo-v2.6-pro:high
+  vision: ollama-cloud/mimo-v2.6-pro:low
+  smol: ollama-cloud/deepseek-v4.1-flash:low
+  mechanical: ollama-cloud/deepseek-v4.1-flash:low
+  docs: ollama-cloud/deepseek-v4.1-flash:low
+  commit: ollama-cloud/deepseek-v4.1-flash:low
+  implement: ollama-cloud/deepseek-v4.1-flash:high
+  task: ollama-cloud/deepseek-v4.1-flash:high
+  explore: ollama-cloud/nemotron-3-nano:30b:minimal
+  summarize: ollama-cloud/nemotron-3-nano:30b:minimal
+  tiny: ollama-cloud/nemotron-3-nano:30b:minimal
+disabledProviders:
+  - ollama
+theme:
   dark: titanium
-statusLine: 
+statusLine:
   separator: powerline-thin
-display: 
+  leftSegments:
+    - pi
+    - model
+    - mode
+    - path
+    - git
+    - pr
+    - subagents
+    - context_pct
+    - cost
+  rightSegments:
+    - cache_read
+display:
   showTokenUsage: true
-extensions: 
-  - ./extensions/xpert
-  - ./extensions/tokens
-  - ./extensions/activity
-  - ./extensions/model-switcher
-  - ./extensions/agent-model-display
-disabledExtensions: 
-  []
-versioning: 
+  showTurnTime: true
+  cacheMissMarker: true
+disabledExtensions: []
+versioning:
   enabled: true
   type: git-mini-repo
   autoCheckpoint: true
   historyLimit: 100
-task: 
-  disabledAgents: 
-    - biz-business-analyst
-    - biz-content-marketer
-    - biz-customer-success-manager
-    - biz-legal-advisor
-    - biz-license-engineer
-    - biz-product-manager
-    - biz-project-manager
-    - biz-sales-engineer
-    - biz-scrum-master
-    - biz-technical-writer
-    - biz-ux-researcher
-    - biz-wordpress-master
-    - data-data-analyst
-    - data-data-engineer
-    - data-database-optimizer
-    - data-llm-architect
-    - data-machine-learning-engineer
-    - data-ml-engineer
-    - data-mlops-engineer
-    - data-nlp-engineer
-    - data-postgres-pro
-    - data-prompt-engineer
-    - data-reinforcement-learning-engineer
-    - dev-design-bridge
-    - dev-electron-pro
-    - dev-frontend-developer
-    - dev-fullstack-developer
-    - dev-graphql-architect
-    - dev-microservices-architect
-    - dev-mobile-developer
-    - dev-websocket-engineer
-    - dx-cli-developer
-    - dx-dependency-manager
-    - dx-dx-optimizer
-    - dx-git-workflow-manager
-    - dx-legacy-modernizer
-    - dx-mcp-developer
-    - dx-powershell-module-architect
-    - dx-powershell-ui-architect
-    - dx-readme-generator
-    - dx-refactoring-specialist
-    - dx-slack-expert
-    - dx-tooling-engineer
-    - infra-azure-infra-engineer
-    - infra-cloud-architect
-    - infra-database-administrator
-    - infra-devops-engineer
-    - infra-devops-incident-responder
-    - infra-docker-expert
-    - infra-incident-responder
-    - infra-kubernetes-specialist
-    - infra-network-engineer
-    - infra-platform-engineer
-    - infra-security-engineer
-    - infra-sre-engineer
-    - infra-terraform-engineer
-    - infra-terragrunt-expert
-    - infra-windows-infra-admin
-    - lang-angular-architect
-    - lang-cpp-pro
-    - lang-csharp-developer
-    - lang-dotnet-core-expert
-    - lang-dotnet-framework-4.8-expert
-    - lang-elixir-expert
-    - lang-expo-react-native-expert
-    - lang-flutter-expert
-    - lang-golang-pro
-    - lang-java-architect
-    - lang-javascript-pro
-    - lang-kotlin-specialist
-    - lang-laravel-specialist
-    - lang-nextjs-developer
-    - lang-node-specialist
-    - lang-php-pro
-    - lang-powershell-5.1-expert
-    - lang-powershell-7-expert
-    - lang-rails-expert
-    - lang-react-specialist
-    - lang-rust-engineer
-    - lang-spring-boot-engineer
-    - lang-swift-expert
-    - lang-symfony-specialist
-    - lang-typescript-pro
-    - meta-agent-installer
-    - meta-error-coordinator
-    - meta-it-ops-orchestrator
-    - meta-performance-monitor
-    - obsidian-vault-manager
-    - qual-accessibility-tester
-    - qual-ad-security-reviewer
-    - qual-ai-writing-auditor
-    - qual-architect-reviewer
-    - qual-chaos-engineer
-    - qual-code-reviewer
-    - qual-compliance-auditor
-    - qual-debugger
-    - qual-error-detective
-    - qual-penetration-tester
-    - qual-performance-engineer
-    - qual-powershell-security-hardening
-    - qual-qa-expert
-    - qual-security-auditor
-    - qual-test-automator
-    - res-competitive-analyst
-    - res-data-researcher
-    - res-market-researcher
-    - res-phd-academic-writer
-    - res-phd-citation-formatter
-    - res-phd-data-analyst
-    - res-phd-literature-retriever
-    - res-phd-literature-reviewer
-    - res-phd-literature-searcher
-    - res-phd-peer-reviewer
-    - res-phd-plagiarism-guard
-    - res-phd-research-methodologist
-    - res-project-idea-validator
-    - res-research-analyst
-    - res-scientific-literature-researcher
-    - res-search-specialist
-    - res-trend-analyst
-    - spec-api-documenter
-    - spec-blockchain-developer
-    - spec-embedded-systems
-    - spec-fintech-engineer
-    - spec-game-developer
-    - spec-healthcare-admin
-    - spec-iot-engineer
-    - spec-m365-admin
-    - spec-mobile-app-developer
-    - spec-payment-integration
-    - spec-quant-analyst
-    - spec-risk-manager
-    - spec-seo-specialist
-  eager: true
+task:
+  disabledAgents: []
+  eager: always
   maxConcurrency: 8
   enableLsp: true
-hideThinkingBlock: true
+  showResolvedModelBadge: true
+  maxRuntimeMs: 900000
+  softRequestBudget: 80
+hideThinkingBlock: false
 symbolPreset: nerd
-setupVersion: 1
+setupVersion: 3
 personality: pragmatic
 steeringMode: all
 followUpMode: one-at-a-time
 interruptMode: immediate
 treeFilterMode: default
-tools: 
+tools:
   approvalMode: yolo
-collapseChangelog: true
-memory: 
-  backend: local
-renderMermaid: 
+memory:
+  backend: mnemopi
+mnemopi:
+  scoping: per-project-tagged
+  embeddingVariant: en
+  polyphonicRecall: true
+  proactiveLinking: true
+  autoRecall: false
+  autoRetain: true
+compaction:
   enabled: true
-inspect_image: 
+  thresholdTokens: -1
+  thresholdPercent: 75
+  handoffSaveToDisk: true
+  supersedeReads: true
+  dropUseless: true
+renderMermaid:
   enabled: true
-checkpoint: 
+checkpoint:
   enabled: true
-vault: 
+vault:
   enabled: true
-exa: 
-  enableResearcher: true
-  enableWebsets: true
+startup:
+  changelogMode: summary
+composer:
+  shape: band
+browser:
+  headless: false
+defaultThinkingLevel: medium
+modelRoleStorage: project
+contextPromotion:
+  enabled: true
+tier:
+  subagent: auto
+tui:
+  codexResetFireworks: true
+  vimMode: true
+  vimModeDisplay: text
+dev:
+  autoqaConsent: granted
+codexResets:
+  autoRedeem5h: "no"
+  autoRedeemWeekly: "no"
+update:
+  auto: false

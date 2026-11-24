@@ -1,0 +1,13 @@
+name: ontology
+description: Semantic web, formal ontology modeling, SHACL shape validation, and taxonomy reasoning.
+agents:
+  - explore
+  - ontology-reasoner
+  - reviewer
+  - academic-writer
+  - diagram-builder
+  - test-runner
+skills:
+  - academic-writing
+  - memory-routing
+mcpServers: {}

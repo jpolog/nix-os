@@ -1,0 +1,14 @@
+name: webapp
+description: Modern web application development, frontend UI, browser testing, and security auditing.
+agents:
+  - explore
+  - frontend
+  - browser-tester
+  - test-runner
+  - refactorer
+  - reviewer
+  - security-auditor
+skills:
+  - webapp-testing
+  - memory-routing
+mcpServers: {}

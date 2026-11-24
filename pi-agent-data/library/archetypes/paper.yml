@@ -1,0 +1,27 @@
+name: paper
+description: Academic research, paper drafting, literature review, and manuscript preparation.
+agents:
+  - explore
+  - literature-search
+  - academic-writer
+  - paper-reviewer
+  - summarizer
+  - translator
+  - diagram-builder
+  - slide-builder
+  - vault-librarian
+  - scholar-fetch
+skills:
+  - academic-writing
+  - style-guard
+  - zotero
+  - literature-search
+  - literature-retrieval
+  - scholar-fetch
+  - pptx
+  - memory-routing
+mcpServers:
+  arxiv:
+    command: "npx"
+    args: ["-y", "arxiv-mcp-server"]
+    description: "arXiv search and paper retrieval tool (~15 tools, ~1050 tokens)"

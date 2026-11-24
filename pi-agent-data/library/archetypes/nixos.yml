@@ -1,0 +1,13 @@
+name: nixos
+description: NixOS system configuration, flake management, and system service administration.
+agents:
+  - explore
+  - infra-ops
+  - reviewer
+  - test-runner
+  - docs-writer
+skills:
+  - nixify
+  - nixos-context
+  - memory-routing
+mcpServers: {}

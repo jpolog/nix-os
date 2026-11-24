@@ -11,6 +11,7 @@
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 import * as fs from "fs";
 import * as path from "path";
+import * as os from "os";
 import * as yaml from "js-yaml";
 
 interface AgentModelInfo {
@@ -126,17 +127,8 @@ export default function agentModelDisplayExtension(pi: ExtensionAPI) {
         });
       }
 
-      pi.sendMessage({
-        customType: "agent-models-loaded",
-        content: `Loaded ${agentModels.size} agent model mappings`,
-        display: false,
-      });
-    } catch (err) {
-      pi.sendMessage({
-        customType: "agent-models-error",
-        content: `Error loading agent models: ${(err as Error).message}`,
-        display: true,
-      });
+    } catch (_) {
+      // Ignore missing model files during early extension registration
     }
   }
 
@@ -199,39 +191,12 @@ export default function agentModelDisplayExtension(pi: ExtensionAPI) {
   }
 
   // Track agent lifecycle with model display
-  pi.on("agent_start", (event) => {
-    const agentName = event.agent || "unknown";
-    const model = getModelForAgent(agentName);
-    const formattedModel = formatModelName(model);
-    const emoji = getModelEmoji(model);
-
-    addActivity({
-      type: "agent_start",
-      agent: agentName,
-      model: formattedModel,
-      details: `${emoji} ${agentName} [${formattedModel}]`,
-    });
-
-    // Send notification for agent spawn
-    pi.sendMessage({
-      customType: "agent-spawn",
-      content: `${emoji} Spawned ${agentName} [${formattedModel}]`,
-      display: true,
-    });
+  pi.on("agent_start", () => {
+    // AgentStartEvent signals loop start for the current session turn
   });
 
-  pi.on("agent_end", (event) => {
-    const agentName = event.agent || "unknown";
-    const model = getModelForAgent(agentName);
-    const formattedModel = formatModelName(model);
-    const emoji = getModelEmoji(model);
-
-    addActivity({
-      type: "agent_end",
-      agent: agentName,
-      model: formattedModel,
-      details: `${emoji} ${agentName} [${formattedModel}] - ${event.status}`,
-    });
+  pi.on("agent_end", () => {
+    // AgentEndEvent signals loop completion
   });
 
   // Track model switches

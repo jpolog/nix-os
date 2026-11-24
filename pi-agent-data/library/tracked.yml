@@ -1,0 +1,59 @@
+# Curated & Tracked Repositories for OMP Library
+# Source of truth for mining prompts, skills, and agents.
+
+tracked_repositories:
+  - name: superpowers
+    repo: obra/superpowers
+    status: active
+    role: primary_skills_engine
+    notes: Native omp plugin installed via omp plugin install superpowers@obra/superpowers.
+
+  - name: wshobson-agents
+    repo: wshobson/agents
+    status: active
+    stars: 39600
+    role: primary_agent_prose
+    notes: Mined for specialized role checklists and failure modes; frontmatter rewritten locally.
+
+  - name: claude-skills
+    repo: alirezarezvani/claude-skills
+    status: active
+    stars: 25949
+    role: skill_domain_reference
+    notes: 380 reference skills mined for domain checklists.
+
+  - name: rshah515-subagents
+    repo: rshah515/claude-code-subagents
+    status: active
+    stars: 2100
+    role: subagent_fleet_reference
+    notes: 170 domain subagents for Claude Code covering diverse engineering and consulting roles.
+
+  - name: skill-seekers
+    repo: yusufkaraaslan/Skill_Seekers
+    status: active
+    stars: 14969
+    role: doc_to_skill_tool
+
+  - name: awesome-claude-code
+    repo: hesreallyhim/awesome-claude-code
+    status: active
+    role: catalog_index
+
+  - name: awesome-claude-skills
+    repo: travisvn/awesome-claude-skills
+    status: active
+    role: catalog_index
+
+  - name: awesome-mcp-servers
+    repo: punkpeye/awesome-mcp-servers
+    status: active
+    role: mcp_catalog
+
+dropped_repositories:
+  - obra/superpowers-skills (archived 2025-10-14)
+  - 0xfurai/claude-code-subagents (cold ~11mo)
+  - vijaythecoder (cold ~11mo)
+  - claude-code-skill-factory (stale)
+  - affaan-m/everything-claude-code (aggregator noise)
+  - Superpowers-NG (3 stars, unmaintained)

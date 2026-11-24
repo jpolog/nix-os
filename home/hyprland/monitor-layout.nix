@@ -18,9 +18,11 @@ let
   # are matched by description (`hyprctl monitors all -j | jq '.[].description'`).
   screens = {
     laptop = { match = "eDP-1"; mode = "1920x1200@60"; scale = 1; };
-    office-asus = { match = "desc:Ancor Communications Inc ASUS VP239 J3LMTJ006596"; mode = "preferred"; scale = 1; };
+    office-benq = { match = "desc:BNQ BenQ GW2480 P5N0263801Q"; mode = "preferred"; scale = 1; };
     # Portrait; transform 1 = rotated 90°.
     office-aoc = { match = "desc:AOC 24B3CF2 AUFR29A012762"; mode = "1920x1080@60"; scale = 1; transform = 1; };
+    # Second screen at home.
+    home-asus = { match = "desc:Ancor Communications Inc ASUS VP239 J3LMTJ006596"; mode = "preferred"; scale = 1; };
     # Samsung 4K TV via USB-C hub (hub caps it at 4K@30); scale 2 = 1080p-sized UI.
     samsung-tv = { match = "desc:Samsung Electric Company SAMSUNG 0x01000E00"; mode = "3840x2160@30"; scale = 2; };
   };
@@ -31,7 +33,8 @@ let
   # with no match, screens are laid out left to right with the laptop first.
   profiles = {
     # Laptop | HDMI | vertical. The rotated AOC is 1080 wide.
-    office = { laptop = "0x0"; office-asus = "1920x0"; office-aoc = "3840x0"; };
+    office = { laptop = "0x0"; office-benq = "1920x0"; office-aoc = "3840x0"; };
+    home = { laptop = "0x0"; home-asus = "1920x0"; };
     tv = { laptop = "0x0"; samsung-tv = "1920x0"; };
     laptop = { laptop = "0x0"; };
   };

@@ -1,0 +1,12 @@
+name: homelab
+description: Homelab server (Apollo), Docker/Podman container stacks, and automated backup audits.
+agents:
+  - explore
+  - homelab-ops
+  - backup-verifier
+  - reviewer
+  - docs-writer
+skills:
+  - nixos-context
+  - memory-routing
+mcpServers: {}

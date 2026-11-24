@@ -1,0 +1,9 @@
+name: blank
+description: Minimal, lean project configuration with exploration and review capabilities.
+agents:
+  - explore
+  - reviewer
+  - assistant
+skills:
+  - memory-routing
+mcpServers: {}
