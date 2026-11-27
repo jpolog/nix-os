@@ -1,125 +1,166 @@
-{ config, pkgs, lib, ... }:
-
-with lib;
-
 {
+  config,
+  lib,
+  ...
+}:
+# Prompt: Pure-style two-line layout, minimal by default, loud only when
+# something needs attention.
+#
+#   jpolo@apollo ~/nixos/home  main* ⇡1  󱄅                 3s ✦1 ✘127
+#   ❯
+#
+# Line 1, left:  user@host (SSH or root only), path, branch, git state,
+#                nix shell / venv indicators.
+# Line 1, right: duration (>2 s), background jobs, exit code on failure.
+# Line 2:        ❯ (red after a failure, ❮ in vi normal mode).
+#
+# Colours are the terminal's ANSI palette, not hex: the prompt follows the
+# terminal theme (Catppuccin in Ghostty, Noctalia's palette on ares).
+# Toolchain versions are left out on purpose; direnv dev-shells set them.
+let
+  inherit (lib) concatStrings mkIf;
+in {
   config = mkIf config.home.profiles.cli.enable {
     programs.starship = {
       enable = true;
       enableZshIntegration = true;
-      
+
       settings = {
         add_newline = true;
-        
-        format = "$directory$nix_shell$git_branch$git_status$character";
-        
-        character = {
-          success_symbol = "[➜](bold green)";
-          error_symbol = "[➜](bold red)";
-        };
+        command_timeout = 500; # never let a slow git repo stall the prompt
 
+        format = concatStrings [
+          "$username"
+          "$hostname"
+          "$directory"
+          "$git_branch"
+          "$git_state"
+          "$git_status"
+          "$nix_shell"
+          "$python"
+          "$sudo"
+          "$fill"
+          "$cmd_duration"
+          "$jobs"
+          "$status"
+          "$line_break"
+          "$character"
+        ];
+
+        fill.symbol = " ";
+
+        # --- Who / where ----------------------------------------------------
         username = {
-          style_user = "bold blue";
+          show_always = false; # only over SSH or as root
+          style_user = "yellow";
           style_root = "bold red";
-          format = "[$user]($style) ";
-          show_always = false;
+          format = "[$user]($style)";
         };
 
         hostname = {
           ssh_only = true;
-          format = "on [$hostname](bold yellow) ";
+          style = "yellow";
+          format = "[@$hostname]($style) ";
         };
 
         directory = {
-          truncation_length = 2;
+          style = "blue";
+          repo_root_style = "bold blue"; # the repo name stands out
+          truncation_length = 4;
           truncate_to_repo = true;
-          style = "bold cyan";
-          format = "[$path]($style) ";
+          truncation_symbol = "";
+          read_only = " 󰌾";
+          read_only_style = "red";
+          format = "[$path]($style)[$read_only]($read_only_style) ";
+          repo_root_format = "[$before_root_path]($style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) ";
         };
 
+        # --- Git ------------------------------------------------------------
         git_branch = {
-          symbol = " ";
-          style = "bold purple";
-          format = "[$symbol$branch]($style) ";
+          symbol = "";
+          style = "bright-black";
+          format = "[$symbol$branch(:$remote_branch)]($style)";
+          only_attached = false;
+        };
+
+        # rebase / merge / bisect in progress, with step count
+        git_state = {
+          style = "bright-black";
+          format = " [$state( $progress_current/$progress_total)]($style)";
         };
 
         git_status = {
-          style = "bold red";
-          format = "([$all_status$ahead_behind]($style) )";
+          style = "cyan";
+          format = "([$conflicted$stashed$deleted$renamed$modified$typechanged$staged$untracked]($style))( [$ahead_behind](cyan)) ";
+          conflicted = "=";
+          stashed = "≡";
+          deleted = "✘";
+          renamed = "»";
+          modified = "*";
+          typechanged = "";
+          staged = "+";
+          untracked = "?";
+          ahead = "⇡$count";
+          behind = "⇣$count";
+          diverged = "⇡$ahead_count⇣$behind_count";
+          up_to_date = "";
         };
 
+        # --- Environment ----------------------------------------------------
         nix_shell = {
-          disabled = false;
+          symbol = "󱄅";
+          style = "blue";
           impure_msg = "";
           pure_msg = "";
-          symbol = "󱄅 ";
-          format = "[$symbol]($style)";
-          style = "bold blue";
+          format = "[$symbol]($style) ";
         };
 
+        # Only the virtualenv name, and only when one is active
         python = {
-          symbol = " ";
-          style = "yellow bold";
-          format = "via [\${symbol}\${pyenv_prefix}(\${version} )(\(\${virtualenv}\) )](\$style)";
+          style = "yellow";
+          format = "[(\\($virtualenv\\) )]($style)";
+          detect_extensions = [];
+          detect_files = [];
         };
 
-        rust = {
-          symbol = " ";
-          style = "bold red";
-          format = "via [$symbol($version )]($style)";
-        };
-
-        nodejs = {
-          symbol = " ";
-          style = "bold green";
-          format = "via [$symbol($version )]($style)";
-        };
-
-        docker_context = {
-          symbol = " ";
-          style = "blue bold";
-          format = "via [$symbol$context]($style) ";
-        };
-
-        kubernetes = {
+        # Cached sudo credentials: the next sudo won't ask
+        sudo = {
           disabled = false;
-          symbol = "⎈ ";
-          format = "on [$symbol$context( \($namespace\))]($style) ";
+          symbol = "";
+          style = "red";
+          format = "[$symbol]($style) ";
         };
 
-        aws = {
-          symbol = " ";
-          style = "bold yellow";
-          format = "on [$symbol($profile )(\($region\) )]($style)";
-        };
-
-        time = {
-          disabled = false;
-          format = "at [$time]($style) ";
-          style = "bold white";
-          time_format = "%T";
-        };
-
+        # --- Last command ---------------------------------------------------
         cmd_duration = {
-          min_time = 500;
-          format = "took [$duration](bold yellow) ";
+          min_time = 2000;
+          style = "yellow";
+          format = "[$duration]($style) ";
         };
 
-        battery = {
-          full_symbol = "🔋";
-          charging_symbol = "⚡️";
-          discharging_symbol = "💀";
-          
-          display = [
-            {
-              threshold = 10;
-              style = "bold red";
-            }
-            {
-              threshold = 30;
-              style = "bold yellow";
-            }
-          ];
+        jobs = {
+          symbol = "✦";
+          style = "purple";
+          number_threshold = 1;
+          format = "[$symbol$number]($style) ";
+        };
+
+        status = {
+          disabled = false;
+          symbol = "✘";
+          style = "red";
+          map_symbol = false;
+          format = "[$symbol$status]($style) ";
+          recognize_signal_code = true;
+        };
+
+        character = {
+          success_symbol = "[❯](purple)";
+          error_symbol = "[❯](red)";
+          vimcmd_symbol = "[❮](green)";
+          vimcmd_replace_one_symbol = "[❮](purple)";
+          vimcmd_replace_symbol = "[❮](purple)";
+          vimcmd_visual_symbol = "[❮](yellow)";
         };
       };
     };
