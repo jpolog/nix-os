@@ -62,11 +62,8 @@ in {
           # with its last window instead of lingering in the Dock.
           quit-after-last-window-closed = true;
           macos-titlebar-style = "tabs";
-          # Transparent but readable: less see-through than on ares, with
-          # the desktop behind blurred. Cmd+Shift+O toggles full opacity
-          # (also in the command palette, Cmd+Shift+P).
-          background-opacity = lib.mkForce 0.95;
-          background-blur = 20;
+          # Cmd+Shift+O toggles full opacity (also in the command palette,
+          # Cmd+Shift+P: "Toggle Background Opacity")
           keybind = ["super+shift+o=toggle_background_opacity"];
         };
     };
