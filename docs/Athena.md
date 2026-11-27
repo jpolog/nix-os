@@ -9,7 +9,7 @@ same flake as the NixOS hosts.
 | Shared macOS modules | `modules/darwin/` |
 | Repo location on the Mac | `~/nixos` (not `/etc/nixos`) |
 | Rebuild | `nos` (= `nh darwin switch`) |
-| Window manager | none for now (macOS tiling); AeroSpace or Paneru ready to enable |
+| Window manager | AeroSpace (auto-tiling, instant); Paneru (scrolling) to try |
 | Keyboard | kanata with the ares KMonad layout (`modules/darwin/kanata.kbd`) |
 
 ## What lives where
@@ -66,10 +66,9 @@ to LazyVim and the control layer).
 
 ## Window manager: Hyprland keys with Cmd as Super
 
-**Currently off** (`athena.windowManager = "none"`, the default): macOS's own
-window tiling (drag to edges, Window > Move & Resize, Globe+Ctrl+arrows), and
-none of the keys below exist yet. Enable one of the two with the option
-below; the table then applies.
+athena runs AeroSpace (`athena.windowManager = "aerospace"`; `"none"` leaves
+only macOS's own tiling). New windows tile automatically: two windows sit
+side by side, closing one gives the other the full screen.
 
 On ares `altwin:swap_alt_win` puts Super next to the space bar; on the Mac
 that key is Cmd, so the thumb does the same thing. Binds that would take an

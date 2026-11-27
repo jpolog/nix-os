@@ -7,9 +7,9 @@
 # `athena.windowManager = "aerospace";` (modules/darwin/window-manager.nix),
 # which also owns the app-launch keys shared with Paneru.
 #
-# Layout: accordion by default, the closest AeroSpace gets to Hyprland's
-# scrolling layout (focused window large, neighbours peeking at the sides).
-# Cmd+Ctrl+R toggles plain tiling.
+# Layout: tiles. Every new window splits the workspace automatically
+# (terminal | app side by side) and the rest re-fit when one closes.
+# Cmd+Ctrl+R toggles accordion (focused window large, neighbours peeking).
 let
   user = config.system.primaryUser;
   path = lib.concatStringsSep ":" [
@@ -45,7 +45,7 @@ in {
         };
 
         automatically-unhide-macos-hidden-apps = true;
-        default-root-container-layout = "accordion";
+        default-root-container-layout = "tiles";
         default-root-container-orientation = "auto";
         accordion-padding = 40;
         enable-normalization-flatten-containers = true;
@@ -71,7 +71,7 @@ in {
             # --- Windows ---
             cmd-shift-space = "layout floating tiling"; # Super+T float toggle
             cmd-ctrl-f = "fullscreen"; # Super+F
-            cmd-ctrl-r = "layout tiles accordion"; # scrolling-like <-> tiling
+            cmd-ctrl-r = "layout tiles accordion"; # tiling <-> scrolling-like
             cmd-ctrl-shift-r = "layout horizontal vertical";
             cmd-ctrl-equal = "resize smart +50"; # Super+=/-
             cmd-ctrl-minus = "resize smart -50";

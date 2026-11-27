@@ -25,6 +25,9 @@
   home-manager.users.jpolo = import ./home.nix;
 
   # ==========================================================================
+  # Tiling WM (modules/darwin/window-manager.nix): Hyprland keys on Cmd
+  athena.windowManager = "aerospace";
+
   # Keyboard: the ares KMonad layout, via kanata
   # ==========================================================================
   services.kanata = {
