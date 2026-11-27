@@ -245,6 +245,17 @@
           ];
         };
 
+        # Raspberry Pi 3 B+: LAN DNS (AdGuard Home) + mains canary for apollo.
+        # Lean on purpose: no sharedModules (1 GB RAM, built on ares).
+        hermes = nixpkgs.lib.nixosSystem {
+          specialArgs = {
+            inherit inputs self;
+          };
+          modules = [
+            ./hosts/hermes/configuration.nix
+          ];
+        };
+
         # Headless VFIO Gaming Appliance (Single-GPU passthrough to Windows VM)
         dionysus = nixpkgs.lib.nixosSystem {
           inherit system;

@@ -29,6 +29,9 @@
   # ============================================================================
 
   boot = {
+    # Build aarch64 systems (hermes, the Raspberry Pi) through QEMU
+    binfmt.emulatedSystems = ["aarch64-linux"];
+
     loader = {
       systemd-boot.enable = true;
       systemd-boot.configurationLimit = 10;

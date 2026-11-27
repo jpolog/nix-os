@@ -1,5 +1,6 @@
 test_env/
 result
+result-*
 .antigravitycli/
 
 # omp provider credentials (sops-managed elsewhere; never commit)

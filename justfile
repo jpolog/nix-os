@@ -63,6 +63,15 @@ update:
     nix flake update
     just eval-all
 
+# hermes (Raspberry Pi): build the bootable image for the USB stick.
+hermes-image:
+    nix build .#nixosConfigurations.hermes.config.system.build.sdImage -o result-hermes
+    @ls -lh result-hermes/sd-image/
+
+# hermes: build on ares, copy and activate over SSH (the Pi can't evaluate).
+hermes-deploy target="jpolo@172.20.0.53":
+    nixos-rebuild switch --flake .#hermes --target-host {{target}} --sudo
+
 # Closure explorer for a host.
 tree host="ares":
     nix-tree ".#nixosConfigurations.{{host}}.config.system.build.toplevel"

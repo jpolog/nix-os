@@ -45,7 +45,7 @@
   # arming latch that keeps a broken-network boot from triggering a shutdown.
   services.homelab.powerguard = {
     enable = true;
-    canaries = [ "172.20.0.1" ];
+    canaries = [ "172.20.0.1" "172.20.0.53" ]; # router + hermes (both on mains)
     interface = "enp1s0";
   };
 
