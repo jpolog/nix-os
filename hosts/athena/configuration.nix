@@ -25,8 +25,9 @@
   home-manager.users.jpolo = import ./home.nix;
 
   # ==========================================================================
-  # Tiling WM (modules/darwin/window-manager.nix): Hyprland keys on Cmd
-  athena.windowManager = "aerospace";
+  # Tiling WM (modules/darwin/window-manager.nix): Hyprland keys on Cmd.
+  # "none" = macOS's own window management for now; "aerospace" to switch.
+  athena.windowManager = "none";
 
   # Keyboard: the ares KMonad layout, via kanata
   # ==========================================================================
