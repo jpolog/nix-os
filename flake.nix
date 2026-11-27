@@ -94,14 +94,12 @@
       flake = false;
     };
 
-    # Makes Nix-installed .app bundles show up in Spotlight/Launchpad
-    mac-app-util.url = "github:hraban/mac-app-util";
 
     # Scrolling (niri-style) tiling window manager for macOS
     paneru.url = "github:karinushka/paneru";
   };
 
-  outputs = { self, nixpkgs, nixpkgs-stable, home-manager, nix-index-database, firefox-addons, sops-nix, nix-flatpak, autofirma-nix, disko, nix-darwin, nix-homebrew, mac-app-util, paneru, ...}@inputs:
+  outputs = { self, nixpkgs, nixpkgs-stable, home-manager, nix-index-database, firefox-addons, sops-nix, nix-flatpak, autofirma-nix, disko, nix-darwin, nix-homebrew, paneru, ...}@inputs:
     let
       system = "x86_64-linux";
       supportedSystems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ];
@@ -272,7 +270,6 @@
           modules = [
             ./modules/darwin
             nix-homebrew.darwinModules.nix-homebrew
-            mac-app-util.darwinModules.default
             paneru.darwinModules.paneru
             nix-index-database.darwinModules.nix-index
             { programs.nix-index-database.comma.enable = true; }
@@ -282,7 +279,6 @@
             (mkHomeManager {
               flakePath = "/Users/jpolo/nixos";
               extraSharedModules = [
-                mac-app-util.homeManagerModules.default
                 # Only declares programs.autofirma (firefox.nix sets it under a
                 # mkIf that is off here); nothing gets installed.
                 autofirma-nix.homeManagerModules.autofirma
