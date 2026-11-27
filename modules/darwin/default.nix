@@ -15,6 +15,7 @@ in {
     ./kanata.nix
     ./aerospace.nix
     ./window-manager.nix
+    ./office.nix
   ];
 
   # ==========================================================================
