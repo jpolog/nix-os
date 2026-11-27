@@ -1,0 +1,59 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+# Ghostty: one config for every host. Enable per host with
+# `programs.ghostty.enable = true;`; everything below only fills in defaults.
+#
+# On macOS the app comes from the Homebrew cask (modules/darwin): a signed
+# bundle at a stable /Applications path, so macOS privacy permissions survive
+# updates. Home Manager then only writes ~/.config/ghostty/config, which
+# Ghostty reads on both platforms.
+let
+  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+in {
+  config = lib.mkIf config.programs.ghostty.enable {
+    programs.ghostty = {
+      package = lib.mkDefault (
+        if isDarwin
+        then null
+        else pkgs.ghostty
+      );
+      # Ghostty injects its own shell integration; HM's needs the package.
+      enableZshIntegration = lib.mkDefault (!isDarwin);
+
+      settings =
+        {
+          # Same look as kitty on ares
+          font-family = "JetBrainsMono Nerd Font";
+          font-size = lib.mkDefault (
+            if isDarwin
+            then 14 # macOS points render smaller than Linux ones
+            else 12
+          );
+          theme = "Catppuccin Mocha";
+          background-opacity = 0.9;
+          window-padding-x = 8;
+          window-padding-y = 8;
+          cursor-style = "bar";
+          cursor-style-blink = false;
+
+          mouse-hide-while-typing = true;
+          confirm-close-surface = false;
+          copy-on-select = "clipboard";
+          shell-integration-features = "no-cursor,sudo,title";
+        }
+        // lib.optionalAttrs isDarwin {
+          # Left Option = Alt (LazyVim <A-j>/<A-k>, and the `l`/`s` home-row
+          # holds); right Option still types special characters.
+          macos-option-as-alt = "left";
+          # Each AeroSpace Cmd+Return starts its own instance; let it exit
+          # with its last window instead of lingering in the Dock.
+          quit-after-last-window-closed = true;
+          macos-titlebar-style = "tabs";
+        };
+    };
+  };
+}

@@ -1,7 +1,7 @@
-{ config, pkgs, ... }:
+{ config, pkgs, lib, ... }:
 
 {
-  home.packages = with pkgs; [
+  home.packages = with pkgs; lib.optionals stdenv.hostPlatform.isLinux [
     kdePackages.ark
   ];
 }

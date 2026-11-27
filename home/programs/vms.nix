@@ -1,6 +1,8 @@
 { config, pkgs, lib, ... }:
 
 {
+  # libvirt/QEMU tooling: Linux only
+  config = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
   # VM management tools for home-manager
   home.packages = with pkgs; [
     # Remote desktop
@@ -48,5 +50,6 @@
     "libvirt/libvirt.conf".text = ''
       uri_default = "qemu:///system"
     '';
+  };
   };
 }

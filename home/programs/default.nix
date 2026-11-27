@@ -5,6 +5,7 @@
     ./git.nix
     ./firefox.nix
     ./kitty.nix
+    ./ghostty.nix
     ./neovim.nix
     ./web-apps.nix
     ./vms.nix

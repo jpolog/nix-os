@@ -4,7 +4,7 @@
 }: {
   # Upgrade Bun to 1.4.4 to satisfy oh-my-pi requirements (omp >= 18.13.3 needs bun >= 1.4.4;
   # the locked nixpkgs ships 1.3.13 as of 02-11-2026)
-  bun = prev.bun.overrideAttrs (oldAttrs: rec {
+  bun = if !prev.stdenv.hostPlatform.isLinux then prev.bun else prev.bun.overrideAttrs (oldAttrs: rec {
     version = "1.4.4";
     src = final.fetchurl {
       url = "https://github.com/oven-sh/bun/releases/download/bun-v${version}/bun-linux-x64.zip";

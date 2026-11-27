@@ -79,9 +79,13 @@
         mode = "0400";
       };
 
-      # Second Ollama Cloud account. The omp wrapper picks account 1 or 2 from
+      # More Ollama Cloud accounts. The omp wrapper picks account 1, 2 or 3 from
       # ~/.local/state/omp/ollama-account (`just omp-account N`), no rebuild needed.
       ollama_api_key_2 = {
+        owner = "jpolo";
+        mode = "0400";
+      };
+      ollama_api_key_3 = {
         owner = "jpolo";
         mode = "0400";
       };
@@ -101,6 +105,7 @@
       content = ''
         export OLLAMA_KEY_1=${config.sops.placeholder.ollama_api_key}
         export OLLAMA_KEY_2=${config.sops.placeholder.ollama_api_key_2}
+        export OLLAMA_KEY_3=${config.sops.placeholder.ollama_api_key_3}
         export OLLAMA_API_KEY=${config.sops.placeholder.ollama_api_key}
         export OLLAMA_CLOUD_API_KEY=${config.sops.placeholder.ollama_api_key}
         export OPENROUTER_API_KEY=${config.sops.placeholder.openrouter_api_key}

@@ -23,7 +23,7 @@ with lib;
     xdg = {
       enable = true;
       userDirs = {
-        enable = true;
+        enable = pkgs.stdenv.hostPlatform.isLinux; # xdg-user-dirs is Linux-only
         createDirectories = true;
         desktop = "${config.home.homeDirectory}/Desktop";
         documents = "${config.home.homeDirectory}/Documents";

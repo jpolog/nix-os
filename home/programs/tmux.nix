@@ -1,8 +1,10 @@
-{ config, pkgs, lib, ... }:
+{ config, pkgs, lib, flakePath ? /etc/nixos, ... }:
 
 with lib;
 
 let
+  # System clipboard reader (Wayland on ares, native on macOS)
+  pasteCmd = if pkgs.stdenv.hostPlatform.isDarwin then "pbpaste" else "wl-paste";
   # Advanced Tmux Sessionizer (Powered by Sesh + FZF)
   # Discovers projects, zoxide directories, active tmux sessions, and persistent configured sessions
   tmux-sessionizer = pkgs.writeShellScriptBin "tmux-sessionizer" ''
@@ -143,7 +145,7 @@ in
 
         # --- Clipboard integration & Vim Copy Mode ---
         set -s set-clipboard on
-        bind-key -n C-v run "tmux set-buffer \"$(wl-paste)\"; tmux paste-buffer"
+        bind-key -n C-v run "tmux set-buffer \"$(${pasteCmd})\"; tmux paste-buffer"
         
         # Enter copy mode with Enter
         bind Enter copy-mode
@@ -266,7 +268,7 @@ in
 
       [[session]]
       name = "NixOS Config"
-      path = "/etc/nixos"
+      path = "${toString flakePath}"
       startup_command = "nvim"
 
       [[session]]

@@ -7,5 +7,5 @@ with lib;
   # Regular users get VLC only. mpv can still be enabled via
   # personal.media.mpv if explicitly requested.
   home.packages = with pkgs;
-    optionals config.home.profiles.desktop.powerUserTools.enable [ mpv ];
+    optionals (pkgs.stdenv.hostPlatform.isLinux && config.home.profiles.desktop.powerUserTools.enable) [ mpv ];
 }

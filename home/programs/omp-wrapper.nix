@@ -120,7 +120,7 @@ rec {
       fi
 
       # ── Ollama Cloud account selector ──────────────────────────────────
-      # Account 1 or 2 from $OMP_OLLAMA_ACCOUNT, else the state file
+      # Account 1, 2 or 3 from $OMP_OLLAMA_ACCOUNT, else the state file
       # ''${XDG_STATE_HOME:-~/.local/state}/omp/ollama-account (written by
       # `just omp-account N` in /etc/nixos; ~/.config/omp is root-owned by
       # sops-nix), else 1. Switching accounts needs no rebuild; the keys stay in sops.
@@ -131,13 +131,14 @@ rec {
       fi
       case "''${ollama_account:-1}" in
         2) ollama_key="''${OLLAMA_KEY_2:-}" ;;
+        3) ollama_key="''${OLLAMA_KEY_3:-}" ;;
         *) ollama_key="''${OLLAMA_KEY_1:-}" ;;
       esac
       if [ -n "$ollama_key" ]; then
         export OLLAMA_API_KEY="$ollama_key"
         export OLLAMA_CLOUD_API_KEY="$ollama_key"
       fi
-      unset OLLAMA_KEY_1 OLLAMA_KEY_2 ollama_key ollama_account ollama_account_file
+      unset OLLAMA_KEY_1 OLLAMA_KEY_2 OLLAMA_KEY_3 ollama_key ollama_account ollama_account_file
 
       export SUPERPOWERS_DISABLE_TELEMETRY=1
       export PI_LIBRARY_DIR=/etc/nixos/pi-agent-data/library
@@ -193,7 +194,7 @@ rec {
       fi
 
       # ── Ollama Cloud account selector ──────────────────────────────────
-      # Account 1 or 2 from $OMP_OLLAMA_ACCOUNT, else the state file
+      # Account 1, 2 or 3 from $OMP_OLLAMA_ACCOUNT, else the state file
       # ''${XDG_STATE_HOME:-~/.local/state}/omp/ollama-account (written by
       # `just omp-account N` in /etc/nixos; ~/.config/omp is root-owned by
       # sops-nix), else 1. Switching accounts needs no rebuild; the keys stay in sops.
@@ -204,13 +205,14 @@ rec {
       fi
       case "''${ollama_account:-1}" in
         2) ollama_key="''${OLLAMA_KEY_2:-}" ;;
+        3) ollama_key="''${OLLAMA_KEY_3:-}" ;;
         *) ollama_key="''${OLLAMA_KEY_1:-}" ;;
       esac
       if [ -n "$ollama_key" ]; then
         export OLLAMA_API_KEY="$ollama_key"
         export OLLAMA_CLOUD_API_KEY="$ollama_key"
       fi
-      unset OLLAMA_KEY_1 OLLAMA_KEY_2 ollama_key ollama_account ollama_account_file
+      unset OLLAMA_KEY_1 OLLAMA_KEY_2 OLLAMA_KEY_3 ollama_key ollama_account ollama_account_file
 
       # Check Docker is available
       if ! docker info >/dev/null 2>&1; then

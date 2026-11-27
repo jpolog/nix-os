@@ -40,7 +40,7 @@ in
     # proxy on that port and only stops proxies it started itself, so
     # clients whose config still points at 8787 (e.g. omp's managed
     # models.yml) keep working after a wrapped session exits.
-    systemd.user.services.headroom-proxy = mkIf cfg.headroom.enable {
+    systemd.user.services.headroom-proxy = mkIf (cfg.headroom.enable && pkgs.stdenv.hostPlatform.isLinux) {
       Unit = {
         Description = "Headroom LLM optimization proxy";
         After = [ "network-online.target" ];
@@ -57,6 +57,24 @@ in
 
       Install = {
         WantedBy = [ "default.target" ];
+      };
+    };
+
+    # Same proxy on macOS, as a launchd agent. The script waits for the
+    # `uv tool` install instead of failing in a restart loop before it exists.
+    launchd.agents.headroom-proxy = mkIf (cfg.headroom.enable && pkgs.stdenv.hostPlatform.isDarwin) {
+      enable = true;
+      config = {
+        ProgramArguments = [
+          "/bin/sh"
+          "-c"
+          ''/bin/wait4path "$HOME/.local/bin/headroom" && exec "$HOME/.local/bin/headroom" proxy --host 127.0.0.1 --port 8787''
+        ];
+        EnvironmentVariables = headroomEnv;
+        RunAtLoad = true;
+        KeepAlive = true;
+        ThrottleInterval = 5;
+        StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/headroom-proxy.log";
       };
     };
 

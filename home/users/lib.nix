@@ -11,7 +11,8 @@
 
     home = {
       username = username;
-      homeDirectory = "/home/${username}";
+      # Plain path test: lib.nix only receives lib, and pkgs here would recurse
+      homeDirectory = lib.mkDefault "/home/${username}";
       # stateVersion is handled in shared.nix
     };
 

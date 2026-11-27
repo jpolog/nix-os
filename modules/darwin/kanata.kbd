@@ -1,0 +1,79 @@
+;; ----------------------------------------------------------------------------
+;; jpolo's keyboard layout, ported 1:1 from the KMonad "standard" layout on
+;; ares (hosts/ares/configuration.nix, mkStandardConfigWithSink). Keep both
+;; in sync when changing one.
+;;
+;; 1. Dual-role Caps Lock : Tap = Escape,  Hold = control layer
+;; 2. Dual-role 'k'       : Tap = k,       Hold = numpad layer
+;; 3. Dual-role 'l'       : Tap = l,       Hold = Left Alt (Option)
+;; 4. Dual-role ';'       : Tap = ;,       Hold = Left Ctrl
+;; 5. Dual-role 'a'       : Tap = a,       Hold = Left Ctrl  (mirrors ;)
+;; 6. Dual-role 's'       : Tap = s,       Hold = Left Alt   (mirrors l)
+;; 7. Dual-role 'd'       : Tap = d,       Hold = symbols layer (mirrors k)
+;;
+;; KMonad tap-hold-next-release N  ==  kanata tap-hold-release N N
+;; KMonad (around lsft x)          ==  kanata S-x
+;; ----------------------------------------------------------------------------
+
+(defcfg
+  ;; KMonad "fallthrough true": keys not in defsrc still work
+  process-unmapped-keys yes
+)
+
+(defsrc
+  esc  1    2    3    4    5    6    7    8    9    0    -    =    bspc
+  tab  q    w    e    r    t    y    u    i    o    p    [    ]    \
+  caps a    s    d    f    g    h    j    k    l    ;    '    ret
+  lsft z    x    c    v    b    n    m    ,    .    /    rsft
+  lctl lmet lalt           spc            ralt menu rctl
+)
+
+(defalias
+  ctl_esc       (tap-hold-release 200 200 esc (layer-while-held control))
+  k_numpad      (tap-hold-release 300 300 k   (layer-while-held numpad))
+  l_alt         (tap-hold-release 300 300 l   lalt)
+  semicolon_ctl (tap-hold-release 200 200 ;   lctl)
+  a_ctl         (tap-hold-release 300 300 a   lctl)
+  s_alt         (tap-hold-release 300 300 s   lalt)
+  d_sym         (tap-hold-release 300 300 d   (layer-while-held symbols))
+)
+
+(deflayer qwerty
+  _    _    _    _    _    _    _    _    _    _    _    _    _    _
+  _    _    _    _    _    _    _    _    _    _    _    _    _    _
+  @ctl_esc @a_ctl @s_alt @d_sym _ _ _ _ @k_numpad @l_alt @semicolon_ctl _ _
+  _    _    _    _    _    _    _    _    _    _    _    _
+  _    _    _              _              _    _    _
+)
+
+(deflayer control
+  C-esc C-1 C-2 C-3 C-4 C-5 C-6 C-7 C-8 C-9 C-0 C-min C-eql C-bspc
+  C-tab C-q C-w C-e C-r C-t C-y C-u C-i C-o C-p C-lbrc C-rbrc C-bksl
+  caps  C-a C-s C-d C-f C-g left down up right C-scln C-apo C-ret
+  lsft  C-z C-x C-c C-v C-b C-n C-m C-comm C-. C-/ rsft
+  lctl  lmet lalt           C-spc          ralt menu rctl
+)
+
+(deflayer numpad
+  _    _    _    _    _    _    _    _    _    _    _    _    _    _
+  _    _    7    8    9    A-t  _    _    _    _    _    _    _    _
+  _    _    4    5    6    _    _    _    k    _    _    _    _
+  _    0    1    2    3    _    _    _    _    _    _    _
+  _    _    _              _              _    _    _
+)
+
+(deflayer symbols
+  ;;  numpad:   w=7   e=8   r=9       u=[  i=]  o=\  p=~
+  ;;  symbols:  w=&   e=*   r=(  t=%  u=[  i=]  o=\  p=~
+  ;;
+  ;;  numpad:   s=4   d=5   f=6       j=(  k=)  l=|
+  ;;  symbols:  s=$   d=XX  f=^       j={  k=}  l=|
+  ;;
+  ;;  numpad:   z=0   x=1   c=2   v=3     m=_  ,=-  .==
+  ;;  symbols:  z=)   x=!   c=@   v=#     m=_  ,=-  .==
+  _    _    _    _    _    _    _    _    _    _    _    _    _    _
+  _    _    S-7  S-8  S-9  S-5  _    lbrc rbrc bksl S-grv _    _    _
+  _    _    S-4  XX   S-6  _    _    S-lbrc S-rbrc S-bksl _ _  _
+  _    S-0  S-1  S-2  S-3  _    _    S-min min  eql  _    _
+  _    _    _              _              _    _    _
+)

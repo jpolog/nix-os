@@ -67,7 +67,7 @@ update:
 tree host="ares":
     nix-tree ".#nixosConfigurations.{{host}}.config.system.build.toplevel"
 
-# Pick the Ollama Cloud account omp uses (1 or 2; keys in sops). No argument: show the current one.
+# Pick the Ollama Cloud account omp uses (1, 2 or 3; keys in sops). No argument: show the current one.
 omp-account n="":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -76,7 +76,7 @@ omp-account n="":
         echo "omp Ollama account: $(tr -d '[:space:]' < "$f" 2>/dev/null || echo 1)"
         exit 0
     fi
-    case "{{n}}" in 1|2) ;; *) echo "use 1 or 2" >&2; exit 1 ;; esac
+    case "{{n}}" in 1|2|3) ;; *) echo "use 1, 2 or 3" >&2; exit 1 ;; esac
     mkdir -p "$(dirname "$f")"
     printf '%s\n' "{{n}}" > "$f"
     echo "omp will use Ollama account {{n}} from its next start (OMP_OLLAMA_ACCOUNT=N overrides per run)"
