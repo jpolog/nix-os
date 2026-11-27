@@ -64,9 +64,32 @@ in {
   services.journald.settings.Journal = {
     SystemMaxUse = "100M";
     Storage = "persistent";
+    SyncIntervalSec = "15s"; # keep the log on disk if power is pulled
   };
   documentation.enable = false;
   hardware.enableRedistributableFirmware = true;
+
+  # Headless and wired: drop what the first boots hung on. The journal of
+  # every boot so far ends ~25 s in, right after udev loads drivers, with
+  # no ethernet driver bound. Wi-Fi, Bluetooth and the GPU driver are the
+  # usual Pi 3 suspects (and draw power); ZFS just costs RAM.
+  boot.blacklistedKernelModules = [
+    "brcmfmac"
+    "brcmutil"
+    "hci_uart"
+    "btbcm"
+    "bluetooth"
+    "vc4" # simple framebuffer still gives an HDMI console
+  ];
+  boot.supportedFilesystems.zfs = lib.mkForce false;
+  # Ethernet (lan78xx) early, so it does not wait on udev
+  boot.kernelModules = ["lan78xx"];
+
+  # Hardware watchdog: a hung Pi reboots by itself instead of staying dead
+  systemd.settings.Manager = {
+    RuntimeWatchdogSec = "30s";
+    RebootWatchdogSec = "2min";
+  };
 
   # ==========================================================================
   # Network: static address, the router keeps DHCP
@@ -74,9 +97,14 @@ in {
   networking = {
     usePredictableInterfaceNames = false;
     useDHCP = false;
-    interfaces.${lan.interface}.ipv4.addresses = [
-      {inherit (lan) address prefixLength;}
-    ];
+    interfaces.${lan.interface} = {
+      ipv4.addresses = [
+        {inherit (lan) address prefixLength;}
+      ];
+      # Safety net: also ask the router for an address, so hermes shows up
+      # in its client list even if the static setup is wrong.
+      useDHCP = true;
+    };
     defaultGateway = {
       address = lan.gateway;
       interface = lan.interface;
@@ -84,6 +112,8 @@ in {
     # hermes resolves through its own AdGuard; fallback only while it starts
     nameservers = ["127.0.0.1" "9.9.9.9"];
     wireless.enable = false;
+    # The DHCP lease must not replace hermes' own resolver
+    dhcpcd.extraConfig = "nooption domain_name_servers, domain_name, domain_search";
 
     firewall = {
       enable = true;
@@ -214,6 +244,10 @@ in {
     openssh.authorizedKeys.keys = sshKeys;
   };
   security.sudo.wheelNeedsPassword = false; # key-only login, no password set
+
+  # Recovery: a keyboard + HDMI screen plugged into the Pi logs straight in
+  # as jpolo (no password exists). Physical access only; SSH stays key-only.
+  services.getty.autologinUser = "jpolo";
   users.mutableUsers = false;
 
   services.openssh = {
