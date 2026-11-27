@@ -145,6 +145,8 @@ edge, because macOS won't let a window go fully off-screen.
 
 ## Headroom
 
+Off (`programs.ai-tools.headroom.enable = false` in `hosts/athena/home.nix`).
+To turn it on: set it to `true`, `nos`, then
 `uv tool install --python 3.13 "headroom-ai[proxy,code]"`; the launchd agent
 starts the proxy on 127.0.0.1:8787 once the binary exists
 (log: `~/Library/Logs/headroom-proxy.log`).

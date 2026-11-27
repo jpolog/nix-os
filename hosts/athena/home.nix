@@ -43,7 +43,7 @@ in
       programs.ghostty.enable = true;
       # Ghostty's own colours; true switches back to Catppuccin Mocha
       programs.ghostty.catppuccin = false;
-      programs.ai-tools.headroom.enable = true;
+      programs.ai-tools.headroom.enable = false; # plain claude-code for now
 
       # tmux only on athena
       programs.zellij.enable = lib.mkForce false;
