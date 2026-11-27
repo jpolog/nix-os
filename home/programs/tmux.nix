@@ -128,6 +128,9 @@ in
         # Enable focus events (useful for Neovim autoread)
         set-option -g focus-events on
 
+        # Let nvim (snacks.image) draw images through tmux via the kitty graphics protocol
+        set -gq allow-passthrough on
+
         # --- Window Management & Naming ---
         # Allow native automatic renaming (can be overridden manually via prefix + ,)
         set -g automatic-rename on

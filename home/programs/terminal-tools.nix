@@ -285,6 +285,28 @@ with lib;
       };
     };
 
+    # Ranger file manager (moved here from neovim.nix; yazi is the primary one)
+    home.shellAliases.rr = mkIf pkgs.stdenv.hostPlatform.isLinux "ranger";
+    programs.ranger = mkIf pkgs.stdenv.hostPlatform.isLinux {
+      enable = true;
+      extraConfig = ''
+        set preview_images true
+        set preview_images_method kitty
+        set draw_borders both
+        set unicode_ellipsis true
+      '';
+      extraPackages = with pkgs; [
+        poppler-utils # PDF previews
+        ffmpegthumbnailer # Video previews
+        imagemagick # Image manipulation for previews
+        highlight # Syntax highlighting for code previews
+        atool # Archive previews
+        libcaca # ASCII art previews (fallback)
+        w3m # Fallback image support
+        font-awesome # Icons if supported
+      ];
+    };
+
     # Interactive Bash Shell
     programs.bash = {
       enable = true;
