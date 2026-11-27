@@ -63,7 +63,8 @@
 
     # Personal / utilities
     "bitwarden" # also the SSH agent (see home.nix)
-    "plexamp"
+    "plexamp" # music from apollo
+    "plex" # films and series from apollo (client, not the server)
     "jordanbaird-ice" # tidy the menu bar around the notch
     "homerow" # Vimium-style hints + hjkl scrolling in every app (warpd on ares)
   ];
