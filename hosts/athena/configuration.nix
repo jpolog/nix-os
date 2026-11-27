@@ -73,6 +73,33 @@
   # hand first, then list them here as Name = <id>.
   homebrew.masApps = {};
 
+  # Account picture (login window, menu bar, Settings): the same photo as
+  # ares (home/users/assets). macOS keeps it in the user record as
+  # JPEGPhoto; dsimport is the supported way to write it. Only re-imported
+  # when the photo changes.
+  system.activationScripts.postActivation.text = lib.mkAfter (let
+    photo = ../../home/users/assets/jpolo_profile.jpg;
+    user = config.system.primaryUser;
+  in ''
+    marker=/var/db/.account-picture-${user}
+    if [ "$(cat "$marker" 2>/dev/null)" != "${photo}" ]; then
+      echo >&2 "setting the account picture for ${user}..."
+      tmp=$(mktemp -d)
+      # Square crop, 512 px: what the login window expects
+      /usr/bin/sips --cropToHeightWidth 3024 3024 "${photo}" --out "$tmp/crop.jpg" >/dev/null
+      /usr/bin/sips -Z 512 -s format jpeg "$tmp/crop.jpg" --out "$tmp/pic.jpg" >/dev/null
+      printf '%s\n%s\n' \
+        '0x0A 0x5C 0x3A 0x2C dsRecTypeStandard:Users 2 dsAttrTypeStandard:RecordName externalbinary:dsAttrTypeStandard:JPEGPhoto' \
+        "${user}:$tmp/pic.jpg" > "$tmp/import"
+      /usr/bin/dscl . -delete /Users/${user} JPEGPhoto 2>/dev/null || true
+      /usr/bin/dscl . -delete /Users/${user} Picture 2>/dev/null || true
+      if /usr/bin/dsimport "$tmp/import" /Local/Default M; then
+        echo "${photo}" > "$marker"
+      fi
+      rm -rf "$tmp"
+    fi
+  '');
+
   system.defaults.dock.persistent-apps = [
     "/Applications/Ghostty.app"
     "/Applications/Safari.app"
