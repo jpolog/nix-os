@@ -65,6 +65,8 @@ in {
           # Cmd+Shift+O toggles full opacity (also in the command palette,
           # Cmd+Shift+P: "Toggle Background Opacity")
           keybind = ["super+shift+o=toggle_background_opacity"];
+          # New windows fill the screen (maximized, not a full-screen Space)
+          maximize = true;
         };
     };
   };
