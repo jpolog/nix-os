@@ -68,13 +68,10 @@
     "homerow" # Vimium-style hints + hjkl scrolling in every app (warpd on ares)
   ];
 
-  # App Store apps (needs being signed in to the App Store; `mas` cannot
-  # buy paid apps, so get those once by hand and they stay installed)
-  homebrew.masApps = {
-    # Vim keys in Safari (hints with f, j/k scroll, o for tabs/history):
-    # the maintained Safari equivalent of Tridactyl
-    Vimlike = 1584519802;
-  };
+  # App Store apps: `mas` only installs apps the Apple ID has already
+  # "obtained" once in the App Store app (free ones too), so get them by
+  # hand first, then list them here as Name = <id>.
+  homebrew.masApps = {};
 
   system.defaults.dock.persistent-apps = [
     "/Applications/Ghostty.app"

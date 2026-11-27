@@ -37,8 +37,9 @@ same flake as the NixOS hosts.
      aside as `*.before-nix-darwin` the first time; if it refuses, rename
      them by hand and run again.
    - AutoFirma's and Office's installers ask for your password once.
-5. **Sign in to the App Store** before step 4 (or run `nos` again after),
-   otherwise Vimlike is skipped.
+5. **App Store apps** (`homebrew.masApps`, empty for now): `mas` can only
+   install apps your Apple ID already obtained once, so click *Get* in the
+   App Store first, then add the id and `nos`.
 6. **Log out and back in** so Dock, Finder and keyboard settings apply.
 
 ## One-time approvals (macOS asks for these, nix cannot)
@@ -48,7 +49,6 @@ same flake as the NixOS hosts.
 | Karabiner driver (for kanata) | System Settings > General > Login Items & Extensions > Driver Extensions: enable *Karabiner-VirtualHIDDevice-Manager* |
 | kanata | Privacy & Security > Input Monitoring: add `/run/current-system/sw/bin/kanata` (again after kanata updates) |
 | Window manager | Privacy & Security > Accessibility: allow *AeroSpace* (or *paneru* if you switch, then `launchctl kickstart -k gui/$(id -u)/com.github.karinushka.paneru`) |
-| Vimlike | Safari > Settings > Extensions: enable Vimlike, allow on all websites |
 | Homerow | Allow Accessibility; in its settings set *Clicking* to Cmd+Ctrl+A and *Scrolling* to Cmd+Ctrl+Shift+A (its defaults, Cmd+Shift+Space and Cmd+Shift+J, are taken by the window manager) |
 | Bitwarden SSH agent | Bitwarden > Settings > SSH agent: enable (keys live in the vault) |
 | Syncthing vault | http://127.0.0.1:8384: add the ares device, accept the *Knowledge Base* folder into `~/Vault` |
@@ -111,7 +111,7 @@ workspace; **4 fingers up** = overview, 4 sideways = macOS full-screen apps.
 Cmd + scroll wheel steps through windows.
 
 What macOS loses in exchange: Cmd+H (hide app), Cmd+M (minimise) and
-Cmd+1..9 (Safari tab N; use Ctrl+Tab or Vimlike). Safari's "Open Location"
+Cmd+1..9 (Safari tab N; use Ctrl+Tab). Safari's "Open Location"
 (address bar) moves from Cmd+L to Ctrl+L.
 
 **AeroSpace (recommended first).** No macOS window manager can animate like Hyprland:
