@@ -41,6 +41,8 @@ in
       home.homeDirectory = "/Users/jpolo";
 
       programs.ghostty.enable = true;
+      # Ghostty's own colours; true switches back to Catppuccin Mocha
+      programs.ghostty.catppuccin = false;
       programs.ai-tools.headroom.enable = true;
 
       # tmux only on athena

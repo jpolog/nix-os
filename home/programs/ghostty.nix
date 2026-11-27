@@ -13,8 +13,15 @@
 # Ghostty reads on both platforms.
 let
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+  cfg = config.programs.ghostty;
 in {
-  config = lib.mkIf config.programs.ghostty.enable {
+  options.programs.ghostty.catppuccin = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = "Catppuccin Mocha colours; false keeps Ghostty's built-in palette.";
+  };
+
+  config = lib.mkIf cfg.enable {
     programs.ghostty = {
       package = lib.mkDefault (
         if isDarwin
@@ -33,7 +40,6 @@ in {
             then 14 # macOS points render smaller than Linux ones
             else 12
           );
-          theme = "Catppuccin Mocha";
           background-opacity = 0.9;
           window-padding-x = 8;
           window-padding-y = 8;
@@ -44,6 +50,9 @@ in {
           confirm-close-surface = false;
           copy-on-select = "clipboard";
           shell-integration-features = "no-cursor,sudo,title";
+        }
+        // lib.optionalAttrs cfg.catppuccin {
+          theme = "Catppuccin Mocha";
         }
         // lib.optionalAttrs isDarwin {
           # Left Option = Alt (LazyVim <A-j>/<A-k>, and the `l`/`s` home-row
