@@ -49,7 +49,7 @@ same flake as the NixOS hosts.
 | Karabiner driver (for kanata) | System Settings > General > Login Items & Extensions > Driver Extensions: enable *Karabiner-VirtualHIDDevice-Manager* |
 | kanata | Privacy & Security > Input Monitoring: add `/run/current-system/sw/bin/kanata` (again after kanata updates) |
 | Window manager | Privacy & Security > Accessibility: allow *AeroSpace* (or *paneru* if you switch, then `launchctl kickstart -k gui/$(id -u)/com.github.karinushka.paneru`) |
-| Homerow | Allow Accessibility; in its settings set *Clicking* to Cmd+Ctrl+A and *Scrolling* to Cmd+Ctrl+Shift+A (its defaults, Cmd+Shift+Space and Cmd+Shift+J, are taken by the window manager) |
+| Homerow | Allow Accessibility; in its settings record *Clicking* = Caps+F and *Scrolling* = Caps+G (kanata sends Hyper+F / Hyper+G, bound by nothing else; its defaults Cmd+Shift+Space and Cmd+Shift+J are AeroSpace keys) |
 | Bitwarden SSH agent | Bitwarden > Settings > SSH agent: enable (keys live in the vault) |
 | Syncthing vault | http://127.0.0.1:8384: add the ares device, accept the *Knowledge Base* folder into `~/Vault` |
 | Spotlight clipboard | System Settings > Spotlight: enable clipboard history |

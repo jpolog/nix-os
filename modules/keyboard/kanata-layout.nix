@@ -3,7 +3,10 @@
 #   mkConfig { defcfg = "..."; swapAltWin = bool; }  ->  kanata .kbd text
 #
 # Home row (hold; tap types the letter):
-#   caps  Esc / control layer (hjkl = arrows, everything else Ctrl+key)
+#   caps  Esc / control layer (hjkl = arrows, f/g = Hyper+F/G, the rest
+#         Ctrl+key). Hyper (Ctrl+Alt+Cmd+Shift) is bound by nothing else:
+#         Homerow uses it on athena (caps+f = click hints, like f in
+#         Tridactyl; caps+g = scroll mode).
 #   a ;   Ctrl
 #   s l   Super (ares) / Cmd (athena): l+w closes, k+l+<n> changes workspace
 #   d     tmux layer   (right hand: windows 1-9 on the numpad shape, ...)
@@ -64,7 +67,7 @@ in ''
   (deflayer control
     C-esc C-1 C-2 C-3 C-4 C-5 C-6 C-7 C-8 C-9 C-0 C-min C-eql C-bspc
     C-tab C-q C-w C-e C-r C-t C-y C-u C-i C-o C-p C-lbrc C-rbrc C-bksl
-    caps  C-a C-s C-d C-f C-g left down up right C-scln C-apo C-ret
+    caps  C-a C-s C-d C-A-M-S-f C-A-M-S-g left down up right C-scln C-apo C-ret
     _     C-z C-x C-c C-v C-b C-n C-m C-comm C-. C-/ _
     _     _   _              C-spc          _    _
   )
