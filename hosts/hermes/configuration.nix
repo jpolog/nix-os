@@ -222,10 +222,12 @@ in {
           {
             domain = "apollo.lan";
             answer = apollo.ip;
+            enabled = true;
           }
           {
             domain = "hermes.lan";
             answer = lan.address;
+            enabled = true;
           }
         ];
       };
@@ -258,6 +260,16 @@ in {
         interval = "168h";
       };
     };
+  };
+
+  # The Pi has no real-time clock: it boots with the time of the last
+  # shutdown, so HTTPS (DoH upstreams, blocklist downloads) fails until NTP
+  # syncs. Start AdGuard only once the clock is right.
+  systemd.additionalUpstreamSystemUnits = ["systemd-time-wait-sync.service"];
+  systemd.services.systemd-time-wait-sync.wantedBy = ["sysinit.target"];
+  systemd.services.adguardhome = {
+    wants = ["time-sync.target"];
+    after = ["time-sync.target"];
   };
 
   # ==========================================================================
