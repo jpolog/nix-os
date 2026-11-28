@@ -114,6 +114,12 @@ What macOS loses in exchange: Cmd+H (hide app), Cmd+M (minimise) and
 Cmd+1..9 (Safari tab N; use Ctrl+Tab). Safari's "Open Location"
 (address bar) moves from Cmd+L to Ctrl+L.
 
+**OmniWM** (niri-style scrolling, and Hyprland-style dwindle: each new
+window halves the focused one along its longer side): set
+`athena.windowManager = "omniwm";` and `nos`. It replaces AeroSpace (which is
+then removed) and installs only then; grant it Accessibility and Input
+Monitoring. Its keys and settings are its own for now (GUI).
+
 **AeroSpace (recommended first).** No macOS window manager can animate like Hyprland:
 they can't touch the compositor and move each window through the
 Accessibility API, one request per frame, and every app answers at its own

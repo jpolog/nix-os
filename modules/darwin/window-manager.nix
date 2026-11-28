@@ -7,6 +7,7 @@
 #
 #   athena.windowManager = "none";      # default: macOS's own tiling only
 #   athena.windowManager = "aerospace"; # i3-style tiling, instant
+#   athena.windowManager = "omniwm";    # niri scrolling + Hyprland dwindle
 #   athena.windowManager = "paneru";    # experimental: scrolling strip (niri-like)
 #
 # Paneru gives the ares layout: windows on an endless horizontal strip you
@@ -136,12 +137,12 @@ let
   '';
 in {
   options.athena.windowManager = lib.mkOption {
-    type = lib.types.enum ["none" "paneru" "aerospace"];
+    type = lib.types.enum ["none" "paneru" "aerospace" "omniwm"];
     # macOS WMs move windows through the Accessibility API (no compositor
     # access), so animated scrolling stutters, worst with Electron apps
     # (Teams, Outlook). AeroSpace doesn't animate and feels instant.
     default = "none";
-    description = "Tiling window manager: none (macOS only, default), aerospace (i3-like) or paneru (scrolling).";
+    description = "Tiling window manager: none (macOS only, default), aerospace (i3-like), omniwm (niri/dwindle) or paneru (scrolling).";
   };
 
   options.athena.wmApps = lib.mkOption {
@@ -169,6 +170,20 @@ in {
 
     (lib.mkIf (cfg.windowManager == "aerospace") {
       athena.aerospace.enable = true;
+    })
+
+    # OmniWM (https://omniwm.app): niri-style scrolling columns and
+    # Hyprland-style dwindle (each new window halves the focused one along
+    # its longer side). The signed cask, not nixpkgs' copy: a stable
+    # /Applications path keeps the Accessibility/Input Monitoring grants
+    # across updates. Settings and keys are OmniWM's own for now (its GUI
+    # writes ~/.config/omniwm/settings.toml); needs macOS 26+.
+    (lib.mkIf (cfg.windowManager == "omniwm") {
+      homebrew.casks = ["omniwm"];
+      launchd.user.agents.omniwm.serviceConfig = {
+        ProgramArguments = ["/usr/bin/open" "-g" "-a" "/Applications/OmniWM.app"];
+        RunAtLoad = true;
+      };
     })
 
     {
