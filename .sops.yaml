@@ -1,8 +1,15 @@
 keys:
   - &ares  age1p7dmyj24fvjymk2g58cyp4r06jfcekhn05t34s3d5pl9343myvjszay7yp
   - &janus age1zh7qc44ghsz2emhedtezswpfw3putzzm7rz6hjrf5ddmehuhkvssk7jlar
+  - &athena age15xladrc854t70zhfs6e87yl6hhufkerlvgucw2zysjfm2ac6meqqjwftat
 
 creation_rules:
+  # athena (Mac) only gets its own file: SSH keys, nothing else
+  - path_regex: secrets/athena\.yaml$
+    key_groups:
+    - age:
+      - *ares
+      - *athena
   - path_regex: secrets/secrets\.yaml$
     key_groups:
     - age:

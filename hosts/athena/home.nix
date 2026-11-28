@@ -129,15 +129,25 @@ in
         pandoc
       ];
 
-      # SSH: keys in Bitwarden's agent (enable it once in Bitwarden >
-      # Settings > SSH agent); passphrases of on-disk keys in the Keychain.
-      programs.ssh.settings."*" = {
-        identityAgent = "~/.bitwarden-ssh-agent.sock";
+      # SSH keys: the same ones as ares, from secrets/athena.yaml (sops,
+      # readable only with ares' and athena's age keys; athena's lives in
+      # ~/.config/sops/age/keys.txt and never leaves the Mac). sops-nix's
+      # launchd agent decrypts them at login straight to ~/.ssh, 0600.
+      sops = {
+        age.keyFile = "/Users/jpolo/.config/sops/age/keys.txt";
+        defaultSopsFile = ../../secrets/athena.yaml;
+        secrets = {
+          ssh_key.path = "/Users/jpolo/.ssh/id_ed25519";
+          id_um.path = "/Users/jpolo/.ssh/id_um";
+          cispa.path = "/Users/jpolo/.ssh/cispa";
+          aws_prac2.path = "/Users/jpolo/.ssh/WebserverKey-PUBLIC-Prac2.pem";
+        };
       };
-      programs.ssh.extraConfig = ''
-        IgnoreUnknown UseKeychain
-        UseKeychain yes
-      '';
+      # Passphrases (if any) remembered in the macOS Keychain
+      programs.ssh.settings."*" = {
+        IgnoreUnknown = "UseKeychain";
+        UseKeychain = "yes";
+      };
 
       # Obsidian vault, synced with ares (pair the devices once in the web UI)
       # Syncthing: the Obsidian vault (only phd/, see .stignore below),
@@ -185,9 +195,7 @@ in
         };
       };
 
-      # Public halves of the ares keys. The private keys live in Bitwarden's
-      # SSH agent, not on disk; with IdentitiesOnly (jpolo-ssh.nix) ssh only
-      # offers an agent key whose .pub sits at the IdentityFile path.
+      # Public halves next to the private keys (ssh-add, ssh -i, git signing)
       home.file = {
         ".ssh/id_ed25519.pub".text = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHvS30dU0wZ1lVSmUJquVK58gqrnGQ96H7Cek8XNh/8m\n";
         ".ssh/id_um.pub".text = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP/GdKTGAdPwgCLUSBYQedEjb1a1Xgl3VlUKJdW6o5ax\n";

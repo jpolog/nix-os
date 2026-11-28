@@ -95,6 +95,9 @@
     };
 
 
+    # Board support; hermes takes the Raspberry Pi kernel from here
+    nixos-hardware.url = "github:NixOS/nixos-hardware";
+
     # Scrolling (niri-style) tiling window manager for macOS
     paneru.url = "github:karinushka/paneru";
   };
@@ -293,6 +296,8 @@
                 # Only declares programs.autofirma (firefox.nix sets it under a
                 # mkIf that is off here); nothing gets installed.
                 autofirma-nix.homeManagerModules.autofirma
+                # SSH keys from secrets/athena.yaml (hosts/athena/home.nix)
+                sops-nix.homeManagerModules.sops
               ];
             })
 
