@@ -65,6 +65,7 @@
     "bitwarden" # also the SSH agent (see home.nix)
     "plexamp" # music from apollo
     "plex" # films and series from apollo (client, not the server)
+    "tailscale-app" # joins the tailnet as "athena" (computerName above)
     "jordanbaird-ice" # tidy the menu bar around the notch
     "homerow" # Vimium-style hints + hjkl scrolling in every app (warpd on ares)
   ];

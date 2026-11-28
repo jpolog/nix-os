@@ -140,14 +140,47 @@ in
       '';
 
       # Obsidian vault, synced with ares (pair the devices once in the web UI)
+      # Syncthing: the Obsidian vault, tuned for battery. Peers are reached
+      # only over Tailscale (fixed addresses), so the battery-hungry parts
+      # are off: no LAN broadcasts, global discovery, relays or NAT punching.
+      # The FSEvents watcher catches edits immediately; the full rescan is
+      # just a safety net. Same folder id as on ares (the one shared with
+      # apollo and the phone); apollo is the always-on peer.
       services.syncthing = {
         enable = true;
-        overrideDevices = false;
-        overrideFolders = false;
-        settings.folders."knowledge-base-vault" = {
-          path = "~/Vault";
-          label = "Knowledge Base";
-          id = "knowledge-base-vault";
+        overrideDevices = true;
+        overrideFolders = true;
+        settings = {
+          devices = {
+            ares = {
+              id = "RBNDC2F-IPCB4E5-5CJPGRS-SKKLW7D-5F3INQC-VDWJERB-U7VKA4A-7IVWCA7";
+              addresses = ["tcp://ares:22000"];
+            };
+            apollo = {
+              id = "S6HEFTY-WFISY54-R4DWJH7-CB4RSEY-XPX447X-5W3VKPJ-5RF5XCH-J54N2AU";
+              addresses = ["tcp://apollo:22000"];
+            };
+          };
+          folders."givhq-ogfmc" = {
+            path = "~/Vault";
+            label = "obsidian";
+            devices = ["ares" "apollo"];
+            fsWatcherEnabled = true;
+            fsWatcherDelayS = 10;
+            rescanIntervalS = 21600; # 6 h
+          };
+          options = {
+            localAnnounceEnabled = false;
+            globalAnnounceEnabled = false;
+            relaysEnabled = false;
+            natEnabled = false;
+            urAccepted = -1; # no usage reporting
+            crashReportingEnabled = false;
+            setLowPriority = true;
+            maxFolderConcurrency = 1;
+            reconnectionIntervalS = 300; # peers asleep/away: retry every 5 min
+            progressUpdateIntervalS = -1;
+          };
         };
       };
 
