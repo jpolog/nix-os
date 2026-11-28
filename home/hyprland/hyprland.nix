@@ -457,7 +457,7 @@ in {
 
             input = {
               kb_layout = "us,es",
-              kb_options = "altwin:swap_alt_win,grp:alt_shift_toggle,compose:caps",
+              kb_options = "grp:alt_shift_toggle,compose:caps", -- Alt/Win swap lives in kanata now
               numlock_by_default = true,
               repeat_rate = 40,
               repeat_delay = 600,
@@ -485,20 +485,6 @@ in {
                 height = 22,
               },
             },
-          })
-
-          -- Per-device keyboard configurations
-          -- For Sunshine / Moonlight virtual keyboards: keep Win/Command as Super and Alt as Alt
-          -- (disable altwin:swap_alt_win so keybindings work with the client's Win/Command key).
-          hl.device({
-            name = "moonlight-kmonad-output",
-            kb_layout = "us,es",
-            kb_options = "grp:alt_shift_toggle,compose:caps",
-          })
-          hl.device({
-            name = "keyboard-passthrough",
-            kb_layout = "us,es",
-            kb_options = "grp:alt_shift_toggle,compose:caps",
           })
 
           -- Animation curves
@@ -705,6 +691,7 @@ in {
             hl.bind(mainMod .. " + SHIFT + " .. i,     dsp.window.move({ workspace = i }))
           end
           hl.bind(mainMod .. " + 0",         dsp.focus({ workspace = 10 }))
+          hl.bind(mainMod .. " + Tab",       dsp.focus({ workspace = "previous" })) -- back and forth
           hl.bind(mainMod .. " + SHIFT + 0", dsp.window.move({ workspace = 10 }))
 
           -- Focus (arrow keys)

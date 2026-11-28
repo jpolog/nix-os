@@ -10,7 +10,7 @@ same flake as the NixOS hosts.
 | Repo location on the Mac | `~/nixos` (not `/etc/nixos`) |
 | Rebuild | `nos` (= `nh darwin switch`) |
 | Window manager | AeroSpace (auto-tiling, instant); `athena.windowManager` |
-| Keyboard | kanata with the ares KMonad layout (`modules/darwin/kanata.kbd`) |
+| Keyboard | kanata, same layout as ares (`modules/keyboard/kanata-layout.nix`) |
 
 ## What lives where
 
@@ -56,10 +56,13 @@ same flake as the NixOS hosts.
 
 ## Keyboard
 
-kanata reproduces ares exactly: Caps = Esc on tap and the control layer on
-hold; `a`/`;` hold = Ctrl, `s`/`l` hold = Option (Alt), `d` hold = symbols,
-`k` hold = numpad. Keep `modules/darwin/kanata.kbd` and the KMonad layout in
-`hosts/ares/configuration.nix` in sync.
+kanata with the layout shared with ares (`modules/keyboard/kanata-layout.nix`,
+documented at the top of that file). Hold: Caps = control layer (Esc on
+tap), `a`/`;` = Ctrl, `s`/`l` = Cmd, `d` = tmux layer, `k` = numpad
+(held alone it repeats `k`), `.` = symbols.
+
+- `l`+`w` closes, `k`+`l`+`e` = Cmd+8 (workspace 8 with AeroSpace)
+- `d`+`k` = tmux window 5 (`d` + `u i o / j k l / m , .` = windows 7-9/4-6/1-3)
 
 US and Spanish input sources; switch with the Globe key (Ctrl+Space is left
 to LazyVim and the control layer).

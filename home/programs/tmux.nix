@@ -97,18 +97,12 @@ in
         tmux-fzf   # Manage sessions/windows/panes via fzf (prefix + F)
         logging    # Save pane history to file via prefix + shift + P
         tmux-thumbs # Fast copy-paste like Vimium (prefix + space)
-        better-mouse-mode # Smoother mouse scrolling
         fzf-tmux-url      # Open URLs from pane via fzf (prefix + u)
-        copycat           # Advanced regex searches in copy mode
         open              # Open highlighted text in system default or editor (o or Ctrl-o)
         tmux-sessionx     # Ultimate visual session manager with previews (prefix + o)
         tmux-floax        # Floating scratchpad terminal (prefix + p)
         vim-tmux-navigator # Seamless Ctrl+h/j/k/l navigation between vim and tmux
         prefix-highlight  # Visual indicator when prefix is pressed
-        {
-          plugin = sidebar;
-          extraConfig = "set -g @sidebar-tree-command 'tree -C'"; # Needs custom binding below to avoid tab conflict
-        }
         {
           plugin = fuzzback;
           extraConfig = "set -g @fuzzback-bind '/'"; # Fuzzy search scrollback (prefix + /)
@@ -145,7 +139,10 @@ in
 
         # --- Clipboard integration & Vim Copy Mode ---
         set -s set-clipboard on
-        bind-key -n C-v run "tmux set-buffer \"$(${pasteCmd})\"; tmux paste-buffer"
+        # Paste with the terminal (Ctrl+Shift+V / Cmd+V); C-v stays free for
+        # Neovim's visual block. prefix+C-v pastes the system clipboard
+        # (prefix+P belongs to the logging plugin).
+        bind C-v run "tmux set-buffer \"$(${pasteCmd})\"; tmux paste-buffer"
         
         # Enter copy mode with Enter
         bind Enter copy-mode
@@ -178,10 +175,10 @@ in
         bind l select-pane -R
         
         # Vim-style pane resizing
-        bind -r H resize-pane -L 5
-        bind -r J resize-pane -D 5
-        bind -r K resize-pane -U 5
-        bind -r L resize-pane -R 5
+        bind -r M-h resize-pane -L 5
+        bind -r M-j resize-pane -D 5
+        bind -r M-k resize-pane -U 5
+        bind -r M-l resize-pane -R 5
         
         # --- Advanced Window & Pane Management ---
         # Open current pane scrollback in Neovim (temporary buffer)
@@ -189,11 +186,20 @@ in
         
         bind c new-window -c "#{pane_current_path}"
         bind b break-pane
-        bind j command-prompt -p "join pane from:" "join-pane -s '%%'"
+        bind J command-prompt -p "join pane from:" "join-pane -s '%%'"
         bind S set-window-option synchronize-panes \; display-message "Synchronize-panes #{?pane_synchronized,on,off}"
         bind > swap-pane -D
         bind < swap-pane -U
         
+        # --- No-prefix keys: the keyboard's "hold d" layer sends these ---
+        # (modules/keyboard/kanata-layout.nix). Alt+digit/,/./c/z/s are not
+        # used by LazyVim, so nothing inside Neovim is shadowed.
+        ${lib.concatMapStrings (n: "bind -n M-${toString n} select-window -t :=${toString n}\n        ") (lib.range 1 9)}bind -n M-, previous-window
+        bind -n M-. next-window
+        bind -n M-c new-window -c "#{pane_current_path}"
+        bind -n M-z resize-pane -Z
+        bind -n M-s display-popup -E -w 70% -h 70% "tmux-sessionizer"
+
         # Shift arrow to switch windows
         bind -n S-Left  previous-window
         bind -n S-Right next-window
@@ -204,7 +210,7 @@ in
 
         # Popups for custom scripts
         bind-key -r f display-popup -E -w 70% -h 70% "tmux-sessionizer"
-        bind-key -r K display-popup -E -w 50% -h 50% "tmux-killer"
+        bind-key X display-popup -E -w 50% -h 50% "tmux-killer"
         
         # Quick reload
         bind r source-file ~/.config/tmux/tmux.conf \; display "Reloaded tmux config!"
@@ -246,9 +252,6 @@ in
         
         # Right status: Just the Prefix Highlight indicator
         set -g status-right "#{prefix_highlight} "
-        # Configure Sidebar keys (override defaults to avoid conflict with extrakto)
-        set -g @sidebar-tree 'B'
-        set -g @sidebar-tree-focus 'C-b'
         # Window status
         setw -g window-status-format "#[fg=#6c7086,bg=default] #I:#W "
         setw -g window-status-current-format "#[fg=#cba6f7,bold,bg=default]  #I:#W "

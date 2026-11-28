@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 # athena: MacBook Pro (Apple Silicon), work + PhD.
@@ -33,7 +34,10 @@
   # ==========================================================================
   services.kanata = {
     enable = true;
-    configFile = ../../modules/darwin/kanata.kbd;
+    configFile = pkgs.writeText "kanata.kbd" (import ../../modules/keyboard/kanata-layout.nix {
+      swapAltWin = false; # Cmd already sits next to the space bar
+      defcfg = "";
+    });
   };
 
   # ==========================================================================

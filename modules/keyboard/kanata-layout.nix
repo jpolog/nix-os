@@ -1,0 +1,104 @@
+# jpolo's keyboard layout, one definition for ares (NixOS) and athena (macOS).
+#
+#   mkConfig { defcfg = "..."; swapAltWin = bool; }  ->  kanata .kbd text
+#
+# Home row (hold; tap types the letter):
+#   caps  Esc / control layer (hjkl = arrows, everything else Ctrl+key)
+#   a ;   Ctrl
+#   s l   Super (ares) / Cmd (athena): l+w closes, k+l+<n> changes workspace
+#   d     tmux layer   (right hand: windows 1-9 on the numpad shape, ...)
+#   k     numpad layer (left hand: 7 8 9 / 4 5 6 / 1 2 3, z = 0)
+#         held alone it becomes a held k (key repeat, scrolling in less/vim)
+#   .     symbols layer (mostly left hand)
+#
+# The two number layers mirror each other: the hand that holds picks the
+# target, the other hand types the number on the same numpad shape.
+#   hold k (+ l) + left-hand number  ->  workspace N   (Super+N)
+#   hold d       + right-hand number ->  tmux window N (Alt+N, tmux.nix)
+#
+# swapAltWin: ares' laptop has Win next to the space bar's left neighbour
+# swapped (Super must sit beside the space bar). The Mac already has Cmd
+# there, so it needs no swap. This replaces xkb's altwin:swap_alt_win.
+{
+  defcfg,
+  swapAltWin,
+}: let
+  lalt = if swapAltWin then "lmet" else "_";
+  lmet = if swapAltWin then "lalt" else "_";
+in ''
+  (defcfg
+    process-unmapped-keys yes
+  ${defcfg}
+  )
+
+  (defsrc
+    esc  1    2    3    4    5    6    7    8    9    0    -    =    bspc
+    tab  q    w    e    r    t    y    u    i    o    p    [    ]    \
+    caps a    s    d    f    g    h    j    k    l    ;    '    ret
+    lsft z    x    c    v    b    n    m    ,    .    /    rsft
+    lctl lmet lalt           spc            ralt rctl
+  )
+
+  (defalias
+    ctl_esc (tap-hold-release 200 200 esc (layer-while-held control))
+    a_ctl   (tap-hold-release 300 300 a lctl)
+    s_met   (tap-hold-release 300 300 s lmet)
+    d_tmux  (tap-hold-release 300 300 d (layer-while-held tmux))
+    ;; Hold k with no other key for 200 ms: a plain held k (repeat).
+    ;; k + a key pressed and released before that: the numpad layer, which
+    ;; then stays while k is held. Tap-then-hold (kk) repeats at once.
+    k_num   (tap-hold-release-timeout 200 200 k (layer-while-held numpad) k)
+    l_met   (tap-hold-release 300 300 l lmet)
+    scl_ctl (tap-hold-release 200 200 ; lctl)
+    dot_sym (tap-hold-release 300 300 . (layer-while-held symbols))
+  )
+
+  (deflayer qwerty
+    _    _    _    _    _    _    _    _    _    _    _    _    _    _
+    _    _    _    _    _    _    _    _    _    _    _    _    _    _
+    @ctl_esc @a_ctl @s_met @d_tmux _ _ _ _ @k_num @l_met @scl_ctl _ _
+    _    _    _    _    _    _    _    _    _    @dot_sym _ _
+    _    ${lmet} ${lalt}         _              _    _
+  )
+
+  (deflayer control
+    C-esc C-1 C-2 C-3 C-4 C-5 C-6 C-7 C-8 C-9 C-0 C-min C-eql C-bspc
+    C-tab C-q C-w C-e C-r C-t C-y C-u C-i C-o C-p C-lbrc C-rbrc C-bksl
+    caps  C-a C-s C-d C-f C-g left down up right C-scln C-apo C-ret
+    _     C-z C-x C-c C-v C-b C-n C-m C-comm C-. C-/ _
+    _     _   _              C-spc          _    _
+  )
+
+  ;; Left hand types digits; l stays the Super/Cmd hold (k+l+n = workspace)
+  (deflayer numpad
+    _    _    _    _    _    _    _    _    _    _    _    _    _    _
+    _    _    7    8    9    A-t  _    _    _    _    _    _    _    _
+    _    _    4    5    6    _    _    _    _    _    _    _    _
+    _    0    1    2    3    _    _    _    _    _    _    _
+    _    _    _              _              _    _
+  )
+
+  ;; Right hand drives tmux (bindings in home/programs/tmux.nix):
+  ;;   u i o / j k l / m , .  windows 7 8 9 / 4 5 6 / 1 2 3
+  ;;   h ;  previous / next window    n  new window
+  ;;   y    zoom pane                 p  sesh (switch session)
+  (deflayer tmux
+    _    _    _    _    _    _    _    _    _    _    _    _    _    _
+    _    _    _    _    _    _    A-z  A-7  A-8  A-9  A-s  _    _    _
+    _    _    _    _    _    _    A-comm A-4 A-5 A-6 A-.  _    _
+    _    _    _    _    _    _    A-c  A-1  A-2  A-3  _    _
+    _    _    _              _              _    _
+  )
+
+  ;; Held with the right ring finger, so the symbols sit mostly on the left:
+  ;;   q w e r t  ! @ # $ %        y u i o p   ( [ ] ) =
+  ;;   a s d f g  ^ & * ( )        h j k l ;   + { } - _
+  ;;   z x c v b  ` ~ \ | <        n m ,       > " '
+  (deflayer symbols
+    _    _    _    _    _    _    _    _    _    _    _    _    _    _
+    _    S-1  S-2  S-3  S-4  S-5  S-9  lbrc rbrc S-0  eql  _    _    _
+    _    S-6  S-7  S-8  S-9  S-0  S-eql S-lbrc S-rbrc min S-min _ _
+    _    grv  S-grv bksl S-bksl S-comm S-. S-apo apo _ _ _
+    _    _    _              _              _    _
+  )
+''
