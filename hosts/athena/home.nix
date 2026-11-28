@@ -140,7 +140,8 @@ in
       '';
 
       # Obsidian vault, synced with ares (pair the devices once in the web UI)
-      # Syncthing: the Obsidian vault, tuned for battery. Peers are reached
+      # Syncthing: the Obsidian vault (only phd/, see .stignore below),
+      # tuned for battery. Peers are reached
       # only over Tailscale (fixed addresses), so the battery-hungry parts
       # are off: no LAN broadcasts, global discovery, relays or NAT punching.
       # The FSEvents watcher catches edits immediately; the full rescan is
@@ -183,6 +184,17 @@ in
           };
         };
       };
+
+      # Only Vault/phd syncs to athena. It stays the same Syncthing folder as
+      # on ares/apollo (a separate folder nested inside it would fight it);
+      # athena just ignores everything else. Ignores are local, so the other
+      # peers keep the whole vault. A directory match covers its contents,
+      # and the first matching line wins.
+      home.file."Vault/.stignore".text = ''
+        (?d).DS_Store
+        !/phd
+        *
+      '';
 
       # Skim -> nvim inverse search (Cmd+Shift+click in the PDF)
       targets.darwin.defaults."net.sourceforge.skim-app.skim" = {
