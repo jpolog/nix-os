@@ -1,6 +1,7 @@
 {
   lib,
   pkgs,
+  inputs,
   modulesPath,
   ...
 }:
@@ -82,8 +83,63 @@ in {
     "vc4" # simple framebuffer still gives an HDMI console
   ];
   boot.supportedFilesystems.zfs = lib.mkForce false;
-  # Ethernet (lan78xx) early, so it does not wait on udev
-  boot.kernelModules = ["lan78xx"];
+
+  # Kernel: Raspberry Pi's own (linux_rpi3, what Raspberry Pi OS ships)
+  # instead of mainline. Both mainline boots hung the moment the ethernet
+  # driver (lan78xx, behind the Pi's USB controller) loaded; the vendor
+  # tree carries its own USB host driver (dwc_otg) and the lan78xx fixes
+  # this board needs. Its DTBs are copied to the mainline names, so U-Boot
+  # finds them unchanged.
+  #
+  # Taken from nixos-hardware (raspberry-pi/common/kernel.nix: Raspberry
+  # Pi's stable tags), which replaces nixpkgs' linux_rpi3, now deprecated.
+  # Only the kernel: the module's config.txt/firmware handling would fight
+  # the sd-image setup below.
+  #
+  # Not in the binary cache, so it is cross-compiled on ares (x86_64,
+  # native speed) instead of under QEMU: ~30-60 min once per kernel bump.
+  boot.kernelPackages = let
+    cross = inputs.nixpkgs.legacyPackages.x86_64-linux.pkgsCross.aarch64-multiplatform;
+    inherit (lib.kernel) no;
+    base = cross.callPackage "${inputs.nixos-hardware}/raspberry-pi/common/kernel.nix" {rpiVersion = 3;};
+    # Pi 3 B+ only, headless and wired. The vendor arm64 defconfig
+    # (bcm2711) covers Pi 3/4/400/CM4, and nixpkgs' autoModules then turns
+    # every other driver in the tree into a module (thousands: GPUs,
+    # InfiniBand, Wi-Fi...), hours of cross-compiling for nothing. Keep
+    # the defconfig as-is, no automatic extras, and drop whole subsystems
+    # this box never uses.
+    slim = base.override {
+      argsOverride = {
+        autoModules = false;
+        structuredExtraConfig =
+          base.structuredExtraConfig
+          // lib.mapAttrs (_: lib.mkForce) {
+            SOUND = no;
+            MEDIA_SUPPORT = no; # cameras, TV tuners, codecs
+            WLAN = no;
+            WIRELESS = no;
+            CFG80211 = no;
+            BT = no;
+            NFC = no;
+            IIO = no;
+            CAN = no;
+            STAGING = no;
+            INPUT_JOYSTICK = no;
+            INPUT_TABLET = no;
+            INPUT_TOUCHSCREEN = no;
+          };
+      };
+    };
+  in
+    cross.linuxPackagesFor slim;
+
+  # The generic sd-image lists initrd modules for many boards (Rockchip,
+  # Allwinner...) that the Pi kernel does not build; skip missing ones.
+  nixpkgs.overlays = [
+    (_final: prev: {
+      makeModulesClosure = args: prev.makeModulesClosure (args // {allowMissing = true;});
+    })
+  ];
 
   # Hardware watchdog: a hung Pi reboots by itself instead of staying dead
   systemd.settings.Manager = {
@@ -275,5 +331,6 @@ in {
   time.timeZone = "Europe/Madrid";
 
   # The onboard LED reports nothing useful; keep the tiny box quiet
+  # (sd-image already logs the kernel at loglevel 7 to HDMI and serial)
   boot.kernelParams = lib.mkAfter ["consoleblank=60"];
 }
