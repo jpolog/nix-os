@@ -26,8 +26,8 @@
 
   # ==========================================================================
   # Tiling WM (modules/darwin/window-manager.nix): Hyprland keys on Cmd.
-  # "none" = macOS's own window management for now; "aerospace" to switch.
-  athena.windowManager = "none";
+  # "none" = macOS's own window management only.
+  athena.windowManager = "aerospace";
 
   # Keyboard: the ares KMonad layout, via kanata
   # ==========================================================================
