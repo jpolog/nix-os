@@ -141,6 +141,10 @@ in
           id_um.path = "/Users/jpolo/.ssh/id_um";
           cispa.path = "/Users/jpolo/.ssh/cispa";
           aws_prac2.path = "/Users/jpolo/.ssh/WebserverKey-PUBLIC-Prac2.pem";
+          # Fixed Syncthing identity (device ID M7AFXG3-...), already known to
+          # ares and apollo, so pairing needs no clicks
+          syncthing_cert.path = "/Users/jpolo/.local/share/syncthing-identity/cert.pem";
+          syncthing_key.path = "/Users/jpolo/.local/share/syncthing-identity/key.pem";
         };
       };
       # Passphrases (if any) remembered in the macOS Keychain
@@ -159,17 +163,19 @@ in
       # apollo and the phone); apollo is the always-on peer.
       services.syncthing = {
         enable = true;
+        cert = "/Users/jpolo/.local/share/syncthing-identity/cert.pem";
+        key = "/Users/jpolo/.local/share/syncthing-identity/key.pem";
         overrideDevices = true;
         overrideFolders = true;
         settings = {
           devices = {
             ares = {
               id = "RBNDC2F-IPCB4E5-5CJPGRS-SKKLW7D-5F3INQC-VDWJERB-U7VKA4A-7IVWCA7";
-              addresses = ["tcp://ares:22000"];
+              addresses = ["tcp://100.78.133.28:22000"]; # Tailscale
             };
             apollo = {
               id = "S6HEFTY-WFISY54-R4DWJH7-CB4RSEY-XPX447X-5W3VKPJ-5RF5XCH-J54N2AU";
-              addresses = ["tcp://apollo:22000"];
+              addresses = ["tcp://100.114.69.83:22000"]; # Tailscale
             };
           };
           folders."givhq-ogfmc" = {
@@ -212,6 +218,20 @@ in
         !/phd
         *
       '';
+
+      # Homerow: Caps+F = click hints (Tridactyl's f), Caps+G = scroll mode.
+      # kanata turns those into Hyper+F/G (Ctrl+Opt+Shift+Cmd), which nothing
+      # else binds; its own Caps->Hyper option stays off (kanata owns Caps).
+      targets.darwin.defaults."com.superultra.Homerow" = {
+        launch-at-login = true;
+        show-menubar-icon = true;
+        enable-hyper-key = false;
+        search-shortcut = "⌃⌥⇧⌘F";
+        is-scroll-shortcuts-enabled = true;
+        scroll-shortcut = "⌃⌥⇧⌘G";
+        scroll-keys = "hjkl";
+        is-auto-click-enabled = true;
+      };
 
       # Skim -> nvim inverse search (Cmd+Shift+click in the PDF)
       targets.darwin.defaults."net.sourceforge.skim-app.skim" = {

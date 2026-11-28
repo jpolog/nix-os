@@ -65,9 +65,14 @@ in {
   services.journald.settings.Journal = {
     SystemMaxUse = "100M";
     Storage = "persistent";
-    SyncIntervalSec = "15s"; # keep the log on disk if power is pulled
+    SyncIntervalSec = "5m"; # few, batched writes to the USB stick
   };
   documentation.enable = false;
+
+  # Spare the USB flash: no access-time writes, /tmp in RAM
+  fileSystems."/".options = ["noatime"];
+  boot.tmp.useTmpfs = true;
+  boot.tmp.tmpfsSize = "128M";
   hardware.enableRedistributableFirmware = true;
 
   # Headless and wired: drop what the first boots hung on. The journal of
@@ -157,9 +162,6 @@ in {
       ipv4.addresses = [
         {inherit (lan) address prefixLength;}
       ];
-      # Safety net: also ask the router for an address, so hermes shows up
-      # in its client list even if the static setup is wrong.
-      useDHCP = true;
     };
     defaultGateway = {
       address = lan.gateway;
@@ -168,8 +170,6 @@ in {
     # hermes resolves through its own AdGuard; fallback only while it starts
     nameservers = ["127.0.0.1" "9.9.9.9"];
     wireless.enable = false;
-    # The DHCP lease must not replace hermes' own resolver
-    dhcpcd.extraConfig = "nooption domain_name_servers, domain_name, domain_search";
 
     firewall = {
       enable = true;
@@ -254,6 +254,7 @@ in {
       querylog = {
         enabled = true;
         interval = "168h"; # 7 days
+        size_memory = 1000; # entries kept in RAM before each write to disk
       };
       statistics = {
         enabled = true;

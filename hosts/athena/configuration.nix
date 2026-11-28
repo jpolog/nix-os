@@ -26,7 +26,11 @@
   home-manager.users.jpolo = import ./home.nix;
 
   # ==========================================================================
-  # Tiling WM (modules/darwin/window-manager.nix): Hyprland keys on Cmd.
+  # VPNs (modules/darwin/vpn.nix): UMU as a native IKEv2 profile, Citadel
+  # via `citadel-vpn` (openconnect; Cisco's own client is not on Homebrew)
+  athena.vpn.umu.username = "javier.polog@um.es"; # same account as ares
+
+    # Tiling WM (modules/darwin/window-manager.nix): Hyprland keys on Cmd.
   # "none" = macOS's own window management only.
   athena.windowManager = "aerospace";
 
@@ -103,6 +107,13 @@
         echo "${photo}" > "$marker"
       fi
       rm -rf "$tmp"
+    fi
+
+    # AutoFirma's cask only stages its .pkg; run the installer once
+    if [ ! -d /Applications/AutoFirma.app ]; then
+      for pkg in /opt/homebrew/Caskroom/autofirma/*/AutoFirma*.pkg; do
+        [ -f "$pkg" ] && /usr/sbin/installer -pkg "$pkg" -target / && break
+      done
     fi
   '');
 
