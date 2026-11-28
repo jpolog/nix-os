@@ -185,6 +185,15 @@ in
         };
       };
 
+      # Public halves of the ares keys. The private keys live in Bitwarden's
+      # SSH agent, not on disk; with IdentitiesOnly (jpolo-ssh.nix) ssh only
+      # offers an agent key whose .pub sits at the IdentityFile path.
+      home.file = {
+        ".ssh/id_ed25519.pub".text = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHvS30dU0wZ1lVSmUJquVK58gqrnGQ96H7Cek8XNh/8m\n";
+        ".ssh/id_um.pub".text = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP/GdKTGAdPwgCLUSBYQedEjb1a1Xgl3VlUKJdW6o5ax\n";
+        ".ssh/cispa.pub".text = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII5hcW6ktLQVTJZZLgBTTUoBroSxxow16BP9J0m3ZleL\n";
+      };
+
       # Only Vault/phd syncs to athena. It stays the same Syncthing folder as
       # on ares/apollo (a separate folder nested inside it would fight it);
       # athena just ignores everything else. Ignores are local, so the other
