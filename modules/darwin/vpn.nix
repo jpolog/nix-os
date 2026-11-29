@@ -77,6 +77,38 @@ let
     ${pkgs.libplist}/bin/plistutil -i $out -o /dev/null
   '';
 
+  # `umu-vpn on|off|toggle|status`. A profile-managed VPN is invisible to
+  # `scutil --nc`, so connecting goes through two Shortcuts (the "Set VPN"
+  # action), made once by hand in the Shortcuts app; status reads the IPsec
+  # interface, which gets a UMU address (155.54.x.x) while connected.
+  umu-vpn = pkgs.writeShellScriptBin "umu-vpn" ''
+    on="UMU VPN conectar"
+    off="UMU VPN desconectar"
+    connected() { /sbin/ifconfig | /usr/bin/grep -q "inet 155\.54\."; }
+    run() {
+      if ! /usr/bin/shortcuts list | /usr/bin/grep -qxF "$1"; then
+        echo "umu-vpn: falta el atajo \"$1\" en la app Atajos" >&2
+        echo "  Nuevo atajo > acción \"Establecer VPN\" > UMU > $2" >&2
+        exit 1
+      fi
+      /usr/bin/shortcuts run "$1"
+    }
+    wait_for() { # 1 = connected, 0 = disconnected; up to 15 s
+      for _ in $(seq 30); do
+        if connected; then [ "$1" = 1 ] && return 0; else [ "$1" = 0 ] && return 0; fi
+        sleep 0.5
+      done
+      return 1
+    }
+    case "''${1:-status}" in
+      on) run "$on" Conectar && wait_for 1 && echo "UMU VPN: conectada" || { echo "UMU VPN: no ha conectado" >&2; exit 1; } ;;
+      off) run "$off" Desconectar && wait_for 0 && echo "UMU VPN: desconectada" ;;
+      toggle) if connected; then exec "$0" off; else exec "$0" on; fi ;;
+      status) if connected; then echo "UMU VPN: conectada"; else echo "UMU VPN: desconectada"; fi ;;
+      *) echo "uso: umu-vpn {on|off|toggle|status}" >&2; exit 2 ;;
+    esac
+  '';
+
   citadel = pkgs.writeShellScriptBin "citadel-vpn" ''
     # Cisco AnyConnect to ${cfg.citadel.server}; Ctrl+C disconnects
     exec sudo ${pkgs.openconnect}/bin/openconnect --protocol=anyconnect \
@@ -102,7 +134,7 @@ in {
   };
 
   config = {
-    environment.systemPackages = [citadel pkgs.openconnect];
+    environment.systemPackages = [umu-vpn citadel pkgs.openconnect];
 
     system.activationScripts.postActivation.text = lib.mkAfter ''
       # --- UMU VPN profile: open it for installation when it changes ---
