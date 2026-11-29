@@ -57,6 +57,15 @@
   # ==========================================================================
   # Native GUI apps (Homebrew casks; anything not listed gets removed)
   # ==========================================================================
+  # `tailscale` on PATH (file cp, ping, status...): the CLI ships inside the
+  # app bundle; calling it keeps one Tailscale version instead of pairing
+  # the app with nixpkgs' CLI
+  environment.systemPackages = [
+    (pkgs.writeShellScriptBin "tailscale" ''
+      exec /Applications/Tailscale.app/Contents/MacOS/Tailscale "$@"
+    '')
+  ];
+
   homebrew.casks = [
     # Terminal
     "ghostty"
