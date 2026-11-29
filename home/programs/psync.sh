@@ -43,10 +43,13 @@ ensure_master() {
 rsh() { ssh -n "${sshopts[@]}" "$remote" "$@"; }
 rsh_in() { ssh "${sshopts[@]}" "$remote" "$@"; } # same, feeding stdin
 
-# Rebuilt on each machine, or machine-specific
+# Rebuilt on each machine, or machine-specific. settings.local.json is
+# Claude Code's per-machine file: headroom (ares) writes its proxy
+# ANTHROPIC_BASE_URL there, which breaks Claude where no proxy runs.
 ignores=()
 for name in node_modules .direnv .venv venv __pycache__ .pytest_cache \
-  .mypy_cache .ruff_cache .next target result 'result-*' .DS_Store; do
+  .mypy_cache .ruff_cache .next target result 'result-*' .DS_Store \
+  settings.local.json '.headroom_wrap_*'; do
   ignores+=(-ignore "Name $name")
 done
 
