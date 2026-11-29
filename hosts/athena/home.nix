@@ -262,23 +262,27 @@ in
 
       home.file."Pictures/Screenshots/.keep".text = "";
 
-      # The HP 27fw at home (HDMI): macOS picks YCbCr 4:4:4 limited range,
-      # which looks washed out and flickers with horizontal lines on it.
-      # Every minute, if it is connected in YCbCr or limited range, switch it
-      # to 8-bit RGB full range through BetterDisplay (its free CLI; does
-      # nothing when BetterDisplay isn't running or the HP isn't plugged in).
-      # Set the monitor's own video level to full (0-255) to match.
+      # The HP 27fw at home (HDMI), through BetterDisplay's free CLI, every
+      # minute (does nothing when BetterDisplay isn't running or the HP isn't
+      # plugged in):
+      #   - main display while connected (menu bar, Dock, new windows)
+      #   - 8-bit RGB full range: macOS picks YCbCr 4:4:4 limited, which
+      #     looks washed out and flickers with horizontal lines. Set the
+      #     monitor's own video level to full (0-255) to match.
       launchd.agents.hp-rgb-full = {
         enable = true;
         config = {
           ProgramArguments = [
-            "${pkgs.writeShellScript "hp-rgb-full" ''
+            "${pkgs.writeShellScript "hp-display" ''
               bd=/Applications/BetterDisplay.app/Contents/MacOS/BetterDisplay
+              hp=(-nameLike="HP 27fw")
               /usr/bin/pgrep -qx BetterDisplay || exit 0
-              mode=$("$bd" get -nameLike="HP 27fw" -connectionMode 2>/dev/null)
+              main=$("$bd" get "''${hp[@]}" -main 2>/dev/null)
+              [ "$main" = off ] && "$bd" set "''${hp[@]}" -main=on
+              mode=$("$bd" get "''${hp[@]}" -connectionMode 2>/dev/null)
               case "$mode" in
               *YCbCr* | *Limited*)
-                "$bd" set -nameLike="HP 27fw" -connectionMode=bpc:8+range:full+encoding:rgb
+                "$bd" set "''${hp[@]}" -connectionMode=bpc:8+range:full+encoding:rgb
                 ;;
               esac
             ''}"

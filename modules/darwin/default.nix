@@ -202,7 +202,17 @@ in {
       # Caps+Space and for Shift+Cmd alone (external keyboards have no
       # Globe key). parameters = [character, key code (49 = space),
       # modifier mask: Shift+Ctrl+Option+Cmd = 1966080]
+      # This dict replaces the whole list, and once macOS reloads it a hotkey
+      # missing here is gone, so the defaults that matter are spelled out:
+      # 64 = Cmd+Space Spotlight (mask 1048576 = Cmd).
       "com.apple.symbolichotkeys".AppleSymbolicHotKeys = {
+        "64" = {
+          enabled = true;
+          value = {
+            parameters = [32 49 1048576];
+            type = "standard";
+          };
+        };
         "60".enabled = false;
         "61" = {
           enabled = true;

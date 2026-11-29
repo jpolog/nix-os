@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 # AeroSpace: the fallback window manager (i3-style tiling). Enabled with
@@ -31,18 +30,11 @@ let
 
   workspaces = ["1" "2" "3" "4" "5" "6" "7" "8" "9" "0"];
 
-  # Cmd+Esc: all windows of all workspaces in fzf (ws-overview.sh)
-  ws-overview = pkgs.writeShellApplication {
-    name = "ws-overview";
-    runtimeInputs = [pkgs.fzf pkgs.gawk pkgs.coreutils];
-    text = builtins.readFile ./ws-overview.sh;
-  };
 in {
   options.athena.aerospace.enable = lib.mkEnableOption "AeroSpace (set via athena.windowManager)";
 
   config = lib.mkIf config.athena.aerospace.enable {
     system.defaults.spaces.spans-displays = true; # AeroSpace recommendation
-    environment.systemPackages = [ws-overview];
 
     # Border around the focused window (AeroSpace draws none): soft white
     # (70 % opaque, colours are 0xAARRGGBB), neutral on the dark system
@@ -126,8 +118,6 @@ in {
             cmd-ctrl-shift-s = "move-node-to-workspace S";
 
             cmd-ctrl-tab = "workspace-back-and-forth";
-            # Overview of all workspaces (Caps tap = Esc, so Cmd+Caps works)
-            cmd-esc = "exec-and-forget open -na Ghostty.app --args --title=floating-term -e zsh -lc ws-overview";
           }
           # Workspaces 1-10 (Super+N / Super+Shift+N, 0 = 10)
           // lib.listToAttrs (lib.concatMap (n: [
