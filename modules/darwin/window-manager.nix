@@ -39,8 +39,10 @@ let
     "cmd + alt - space" = floatTerm "nix-search"; # Super+Alt+Space
     "cmd + shift - f" = "open ~"; # Super+Shift+F (file manager)
     # Super+B, kept as Cmd+B by choice: apps lose Cmd+B (bold in Word,
-    # Obsidian, Notes; use the Format menu)
-    "cmd - b" = openApp "Safari";
+    # Obsidian, Notes; use the Format menu). A new window each time, like
+    # the browser bind on ares; `open -a` would only focus a running Safari.
+    # The first use asks once to let AeroSpace control Safari.
+    "cmd - b" = ''osascript -e 'if application "Safari" is running then tell application "Safari" to make new document' -e 'tell application "Safari" to activate' '';
     "cmd + ctrl - o" = openApp "Obsidian"; # Super+O
     "cmd + shift - e" = openApp "Microsoft Outlook"; # Super+Shift+E
     "cmd + ctrl + shift - l" = "pmset displaysleepnow"; # lock

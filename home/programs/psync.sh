@@ -1,0 +1,230 @@
+# psync: on-demand two-way sync of ~/Projects with the other machine.
+# Unison over SSH does the work (it remembers the last sync, so it knows
+# which side changed each file); psync finds the projects and picks them.
+#
+#   psync               pick projects with fzf (Tab marks several), sync them
+#   psync NAME...       sync those (paths relative to ~/Projects)
+#   psync -l            list projects and where they exist
+#   psync -n ...        projects only, not the agent conversations
+#   psync -y ...        no confirmation (conflicts are still skipped)
+#
+# A project is a directory with .git (or an empty .psync file) up to five
+# levels below ~/Projects; nested repos go with their parent, and .nopsync
+# opts one out. Claude Code and omp conversations recorded inside a project
+# follow it, so `claude --resume` / omp's resume continue on the other
+# machine. Never keep one conversation open on both machines at once.
+# Set by the Nix wrapper: PSYNC_REMOTE (other host), PSYNC_SERVERCMD
+# (unison on that host).
+
+set -euo pipefail
+
+remote="$PSYNC_REMOTE"
+servercmd="$PSYNC_SERVERCMD"
+root="Projects"
+here="$(hostname -s)"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/psync"
+mkdir -p "$cache"
+
+# One SSH connection, reused by the many small ssh calls. The master is
+# started once, with every inherited descriptor closed: a master that kept
+# some caller's pipe open (fzf's preview, a `| grep`) would hang it.
+# Called once from the main code, never inside a pipeline (ssh would eat
+# that pipeline's stdin). unison opens its own connection: through the
+# master, the stdio it passes over would stay open after it exits.
+sshopts=(-o ControlMaster=no -o "ControlPath=$cache/ssh-%C")
+ensure_master() {
+  ssh -n "${sshopts[@]}" -O check "$remote" </dev/null >/dev/null 2>&1 && return 0
+  (
+    for fd in $(seq 3 63); do eval "exec $fd>&-" 2>/dev/null || true; done
+    exec ssh -o ControlMaster=yes -o "ControlPath=$cache/ssh-%C" \
+      -o ControlPersist=120 -fN "$remote" </dev/null >/dev/null 2>&1
+  ) || true
+}
+rsh() { ssh -n "${sshopts[@]}" "$remote" "$@"; }
+rsh_in() { ssh "${sshopts[@]}" "$remote" "$@"; } # same, feeding stdin
+
+# Rebuilt on each machine, or machine-specific
+ignores=()
+for name in node_modules .direnv .venv venv __pycache__ .pytest_cache \
+  .mypy_cache .ruff_cache .next target result 'result-*' .DS_Store; do
+  ignores+=(-ignore "Name $name")
+done
+
+unison_run() { # local-root remote-root (relative to the remote home) [opts]
+  local l="$1" r="$2"
+  shift 2
+  unison "$l" "ssh://$remote/$r" -servercmd "$servercmd" \
+    -perms 0 -times -fastcheck true -log=false \
+    "${ignores[@]}" "$@"
+}
+
+# Marker files under ~/Projects, as "./dir/.git" etc.
+scan='cd "$HOME/Projects" 2>/dev/null || exit 0
+find . -maxdepth 6 \( -name node_modules -o -name .direnv -o -name .venv \) -prune \
+  -o \( -name .git -o -name .psync -o -name .nopsync \) -print 2>/dev/null'
+
+# "<where>\t<project>", where = both | local | remote
+projects() {
+  {
+    bash -c "$scan" | sed 's/^/L /'
+    rsh_in bash -s <<<"$scan" | sed 's/^/R /'
+  } | awk '
+    { side = $1; p = substr($0, 3); sub(/^\.\//, "", p)
+      n = split(p, a, "/"); marker = a[n]
+      if (n < 2) next
+      d = substr(p, 1, length(p) - length(marker) - 1)
+      if (marker == ".nopsync") { no[d] = 1; next }
+      seen[d] = seen[d] side }
+    END { for (d in seen) if (!(d in no)) print d "\t" seen[d] }' |
+    LC_ALL=C sort | awk -F'\t' '
+    { for (k in keep) if (index($1, k "/") == 1) next
+      keep[$1] = 1
+      w = ($2 ~ /L/ && $2 ~ /R/) ? "both" : ($2 ~ /L/ ? "local" : "remote")
+      print w "\t" $1 }'
+}
+
+where_of() { projects | awk -F'\t' -v p="$1" '$2 == p { print $1 }'; }
+
+label() {
+  case "$1" in
+  both) echo "ambos" ;;
+  local) echo "solo $here" ;;
+  remote) echo "solo $remote" ;;
+  esac
+}
+
+# What a sync would do, without doing it (answers "quit" at the prompt)
+preview() {
+  local p="$1" w
+  w="$(where_of "$p")"
+  case "$w" in
+  local) echo "Solo en $here: se copiará entero a $remote." ;;
+  remote) echo "Solo en $remote: se copiará entero a $here." ;;
+  both)
+    printf '\nq\n' | unison_run "$HOME/$root/$p" "$root/$p" -ui text -auto -dumbtty 2>/dev/null |
+      grep -E -- '---->|<----|<-\?->|<=\?=>' |
+      sed -e "s/---->/  $here → $remote /" -e "s/<----/  $remote → $here /" \
+        -e "s/<-?->/  CONFLICTO /" || true
+    echo "(nada en la lista = ya está al día)"
+    ;;
+  *) echo "No existe: $p" ;;
+  esac
+}
+
+remote_home() { rsh 'printf %s "$HOME"'; }
+claude_enc() { printf '%s' "$1" | sed 's/[^A-Za-z0-9]/-/g'; }
+
+# Conversation folders of project $1: "local-dir\tremote-dir" per line.
+# Claude names them after the absolute path (differs per machine), omp
+# after the path relative to home (the same on both).
+session_pairs() {
+  local p="$1" rhome lp rp n side pre suffix
+  rhome="$(remote_home)"
+  lp="$(claude_enc "$HOME/$root/$p")"
+  rp="$(claude_enc "$rhome/$root/$p")"
+  {
+    find "$HOME/.claude/projects" -mindepth 1 -maxdepth 1 -printf 'L %f\n' 2>/dev/null || true
+    rsh 'ls -1 ~/.claude/projects 2>/dev/null' | sed 's/^/R /'
+  } | while read -r side n; do
+    if [ "$side" = L ]; then pre="$lp"; else pre="$rp"; fi
+    case "$n" in "$pre" | "$pre"-*) echo "${n#"$pre"}" ;; esac
+  done | sort -u | while read -r suffix; do
+    printf '.claude/projects/%s\t.claude/projects/%s\n' "$lp$suffix" "$rp$suffix"
+  done
+  local op
+  op="$(claude_enc "/$root/$p")"
+  {
+    find "$HOME/.omp/agent/sessions" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null || true
+    rsh 'ls -1 ~/.omp/agent/sessions 2>/dev/null'
+  } | sort -u | while IFS= read -r n; do
+    case "$(claude_enc "$n")" in "$op" | "$op"-*)
+      printf '.omp/agent/sessions/%s\t.omp/agent/sessions/%s\n' "$n" "$n" ;;
+    esac
+  done
+}
+
+sync_one() {
+  local p="$1" w l r
+  w="$(where_of "$p")"
+  [ -n "$w" ] || {
+    echo "psync: no existe $p" >&2
+    return 1
+  }
+  echo "━━ $p ($(label "$w"))"
+  # Unison needs the parent of each root
+  mkdir -p "$(dirname "$HOME/$root/$p")"
+  rsh "mkdir -p \"\$HOME/$root/$(dirname "$p")\""
+  if [ "$yes" = 1 ] || [ "$w" != both ]; then
+    unison_run "$HOME/$root/$p" "$root/$p" -batch || true
+  else
+    unison_run "$HOME/$root/$p" "$root/$p" -ui text -auto || true
+  fi
+  [ "$sessions" = 1 ] || return 0
+  session_pairs "$p" | while IFS=$'\t' read -r l r; do
+    mkdir -p "$HOME/$l"
+    rsh "mkdir -p \"\$HOME/$r\""
+    echo "   conversaciones: ${l##*/}"
+    unison_run "$HOME/$l" "$r" -batch -terse </dev/null || true
+  done
+}
+
+pick() {
+  local self
+  self="$(command -v psync || echo "$0")"
+  projects | while IFS=$'\t' read -r w p; do
+    printf '%-14s\t%s\n' "$(label "$w")" "$p"
+  done | fzf --multi --reverse --height 85% --delimiter '\t' --nth 2 \
+    --prompt "psync $here ⇄ $remote> " \
+    --header 'Tab: marcar · Enter: sincronizar · vista: qué cambiaría' \
+    --preview "$self --preview {2}" --preview-window 'right,55%,wrap' |
+    cut -f2
+}
+
+sessions=1
+yes=0
+mode=sync
+args=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+  -l | --list) mode=list ;;
+  -n | --no-sessions) sessions=0 ;;
+  -y | --yes) yes=1 ;;
+  --preview)
+    mode=preview
+    shift
+    args+=("${1:-}")
+    ;;
+  -h | --help)
+    cat <<EOF
+psync: sincroniza ~/$root con $remote cuando tú quieras (Unison por SSH)
+
+  psync             elegir proyectos con fzf (Tab marca varios) y sincronizarlos
+  psync NOMBRE...   sincronizar esos (rutas relativas a ~/$root)
+  psync -l          listar proyectos y dónde existen
+  psync -n ...      solo los proyectos, sin las conversaciones de Claude/omp
+  psync -y ...      sin confirmar (los conflictos se saltan igualmente)
+
+Proyecto = carpeta con .git (o un .psync vacío); .nopsync la excluye.
+No tengas la misma conversación abierta en los dos equipos a la vez.
+EOF
+    exit 0
+    ;;
+  *) args+=("$1") ;;
+  esac
+  shift
+done
+
+ensure_master
+case "$mode" in
+list)
+  projects | while IFS=$'\t' read -r w p; do printf '%-14s %s\n' "$(label "$w")" "$p"; done
+  ;;
+preview) preview "${args[0]}" ;;
+sync)
+  if [ ${#args[@]} -eq 0 ]; then
+    mapfile -t args < <(pick)
+    [ ${#args[@]} -gt 0 ] || exit 0
+  fi
+  for p in "${args[@]}"; do sync_one "${p%/}"; done
+  ;;
+esac

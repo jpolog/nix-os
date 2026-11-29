@@ -44,6 +44,11 @@ in
       # Ghostty's own colours; true switches back to Catppuccin Mocha
       programs.ghostty.catppuccin = false;
       programs.ai-tools.headroom.enable = false; # plain claude-code for now
+      # `psync`: sync ~/Projects (+ Claude/omp conversations) with ares on demand
+      programs.psync = {
+        enable = true;
+        remote = "ares";
+      };
 
       # tmux only on athena
       programs.zellij.enable = lib.mkForce false;
@@ -256,5 +261,12 @@ in
       };
 
       home.file."Pictures/Screenshots/.keep".text = "";
+
+      # Projects live in ~/Projects on both machines (tmux sesh, `p`, psync).
+      # A plain directory, not a .keep symlink into the store, so nothing
+      # host-specific ends up in a synced tree.
+      home.activation.projectsDir = lib.hm.dag.entryAfter ["writeBoundary"] ''
+        run mkdir -p "$HOME/Projects"
+      '';
     };
   }

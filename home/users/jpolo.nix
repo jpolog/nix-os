@@ -120,6 +120,11 @@ mkUser {
     # Explicitly enable desktop profile and set environment
 
     programs.ai-tools.headroom.enable = true;
+    # `psync`: sync ~/Projects (+ Claude/omp conversations) with athena on demand
+    programs.psync = {
+      enable = true;
+      remote = "athena";
+    };
 
     # darktable 5.6.2 + dtw client for the apollo darktable-web server (token: `dtw login`)
     programs.darktable-web.enable = true;

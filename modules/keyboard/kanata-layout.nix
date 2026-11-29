@@ -32,14 +32,47 @@
 # capsSpace: what Caps+Space sends. Ctrl+Space (LazyVim) by default; athena
 # uses it to switch input source (US <-> Spanish), since its external
 # keyboard has no Globe key. Ctrl+Space stays on a/; held + Space.
+#
+# macMediaKeys (athena): kanata re-sends every key through its virtual
+# keyboard, which macOS treats as a plain PC keyboard, so the MacBook's top
+# row would type F1-F12 instead of brightness/volume. This maps it back to
+# the Apple silicon row (brightness, Mission Control, Spotlight, dictation,
+# Do Not Disturb, media, volume); fn held gives the real F1-F12. fn itself
+# still goes out, so the Globe key keeps working.
+#
+# shiftCmdLang (athena): Shift+Cmd pressed together and released with no
+# other key sends Hyper+Space, which macOS uses for "next input source"
+# (ares toggles the layout with Shift + the key left of the space bar).
+# Either order works; with a third key (Cmd+Shift+H...) nothing changes.
 {
   defcfg,
   swapAltWin,
   lFullscreen ? false,
   capsSpace ? "C-spc",
+  macMediaKeys ? false,
+  shiftCmdLang ? false,
 }: let
   lalt = if swapAltWin then "lmet" else "_";
-  lmet = if swapAltWin then "lalt" else "_";
+  lmet =
+    if swapAltWin
+    then "lalt"
+    else if shiftCmdLang
+    then "@cmd_ln"
+    else "_";
+  lsft = if shiftCmdLang then "@sft_ln" else "_";
+
+  fKeys = "f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12";
+  # The F-key row of each layer (nothing at all without macMediaKeys)
+  topRow = layer:
+    if !macMediaKeys
+    then ""
+    else if layer == "src"
+    then "${fKeys} fn"
+    else if layer == "qwerty"
+    then "brdn brup mctl sls dtn dnd prev pp next mute vold volu @fn_fk"
+    else if layer == "fkeys"
+    then "${fKeys} _"
+    else "_ _ _ _ _ _ _ _ _ _ _ _ _";
 in ''
   (defcfg
     process-unmapped-keys yes
@@ -47,6 +80,7 @@ in ''
   )
 
   (defsrc
+    ${topRow "src"}
     esc  1    2    3    4    5    6    7    8    9    0    -    =    bspc
     tab  q    w    e    r    t    y    u    i    o    p    [    ]    \
     caps a    s    d    f    g    h    j    k    l    ;    '    ret
@@ -68,17 +102,29 @@ in ''
       else "(tap-hold-release 300 300 l lmet)"}
     scl_ctl (tap-hold-release 200 200 ; lctl)
     dot_sym (tap-hold-release 300 300 . (layer-while-held symbols))
+    ${if macMediaKeys then "fn_fk   (multi fn (layer-while-held fkeys))" else ""}
+    ${if shiftCmdLang then ''
+      ;; Cmd held: a lone tap of Shift (Cmd still down) sends the rest of
+      ;; Hyper+Space; held, or with another key, it is just Shift. Same the
+      ;; other way round.
+      cmd_ln  (multi lmet (layer-while-held cmd_held))
+      sft_ln  (multi lsft (layer-while-held sft_held))
+      sft_tap (tap-hold-release 200 200 C-A-S-spc lsft)
+      cmd_tap (tap-hold-release 200 200 C-A-M-spc lmet)
+    '' else ""}
   )
 
   (deflayer qwerty
+    ${topRow "qwerty"}
     _    _    _    _    _    _    _    _    _    _    _    _    _    _
     _    _    _    _    _    _    _    _    _    _    _    _    _    _
     @ctl_esc @a_ctl @s_met @d_tmux _ _ _ _ @k_num @l_met @scl_ctl _ _
-    _    _    _    _    _    _    _    _    _    @dot_sym _ _
+    ${lsft}    _    _    _    _    _    _    _    _    @dot_sym _ _
     _    ${lmet} ${lalt}         _              _    _
   )
 
   (deflayer control
+    ${topRow "control"}
     C-esc C-1 C-2 C-3 C-4 C-5 C-6 C-7 C-8 C-9 C-0 C-min C-eql C-bspc
     C-tab C-q C-w C-e C-r C-t C-y C-u C-i C-o C-p C-lbrc C-rbrc C-bksl
     caps  C-a C-s C-d C-A-M-S-f C-A-M-S-g left down up right C-scln C-apo C-ret
@@ -86,8 +132,38 @@ in ''
     _     _   _              ${capsSpace}          _    _
   )
 
+  ${if macMediaKeys then ''
+    ;; fn held: the real F1-F12 (the rest as in the base layer)
+    (deflayer fkeys
+      ${topRow "fkeys"}
+      _    _    _    _    _    _    _    _    _    _    _    _    _    _
+      _    _    _    _    _    _    _    _    _    _    _    _    _    _
+      _    _    _    _    _    _    _    _    _    _    _    _    _
+      _    _    _    _    _    _    _    _    _    _    _    _
+      _    _    _              _              _    _
+    )
+  '' else ""}
+  ${if shiftCmdLang then ''
+    (deflayer cmd_held
+      ${topRow "cmd_held"}
+      _    _    _    _    _    _    _    _    _    _    _    _    _    _
+      _    _    _    _    _    _    _    _    _    _    _    _    _    _
+      _    _    _    _    _    _    _    _    _    _    _    _    _
+      @sft_tap _ _    _    _    _    _    _    _    _    _    _
+      _    _    _              _              _    _
+    )
+    (deflayer sft_held
+      ${topRow "sft_held"}
+      _    _    _    _    _    _    _    _    _    _    _    _    _    _
+      _    _    _    _    _    _    _    _    _    _    _    _    _    _
+      _    _    _    _    _    _    _    _    _    _    _    _    _
+      _    _    _    _    _    _    _    _    _    _    _    _
+      _    @cmd_tap _            _              _    _
+    )
+  '' else ""}
   ;; Left hand types digits; l stays the Super/Cmd hold (k+l+n = workspace)
   (deflayer numpad
+    ${topRow "numpad"}
     _    _    _    _    _    _    _    _    _    _    _    _    _    _
     _    _    7    8    9    A-t  _    _    _    _    _    _    _    _
     _    _    4    5    6    _    _    _    _    ${if lFullscreen then "lmet" else "_   "} _    _    _
@@ -97,6 +173,7 @@ in ''
   ${if lFullscreen then ''
     ;; Held l (Cmd, still held underneath): only f changes, to Ctrl+F
     (deflayer lcmd
+      ${topRow "lcmd"}
       _    _    _    _    _    _    _    _    _    _    _    _    _    _
       _    _    _    _    _    _    _    _    _    _    _    _    _    _
       _    _    _    _    C-f  _    _    _    _    _    _    _    _
@@ -109,6 +186,7 @@ in ''
   ;;   h ;  previous / next window    n  new window
   ;;   y    zoom pane                 p  sesh (switch session)
   (deflayer tmux
+    ${topRow "tmux"}
     _    _    _    _    _    _    _    _    _    _    _    _    _    _
     _    _    _    _    _    _    A-z  A-7  A-8  A-9  A-s  _    _    _
     _    _    _    _    _    _    A-comm A-4 A-5 A-6 A-.  _    _
@@ -121,6 +199,7 @@ in ''
   ;;   a s d f g  ^ & * ( )        h j k l ;   + { } - _
   ;;   z x c v b  ` ~ \ | <        n m ,       > " '
   (deflayer symbols
+    ${topRow "symbols"}
     _    _    _    _    _    _    _    _    _    _    _    _    _    _
     _    S-1  S-2  S-3  S-4  S-5  S-9  lbrc rbrc S-0  eql  _    _    _
     _    S-6  S-7  S-8  S-9  S-0  S-eql S-lbrc S-rbrc min S-min _ _

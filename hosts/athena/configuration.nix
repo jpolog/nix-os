@@ -45,7 +45,11 @@
     configFile = pkgs.writeText "kanata.kbd" (import ../../modules/keyboard/kanata-layout.nix {
       swapAltWin = false; # Cmd already sits next to the space bar
       lFullscreen = true; # l+f = AeroSpace fullscreen, Cmd+F stays Find
-      capsSpace = "C-A-spc"; # next input source (US <-> Spanish), no Globe key needed
+      # Next input source (US <-> Spanish) is Hyper+Space (modules/darwin):
+      # Caps+Space, or Shift+Cmd alone as on ares. No Globe key needed.
+      capsSpace = "C-A-M-S-spc";
+      shiftCmdLang = true;
+      macMediaKeys = true; # top row = brightness/volume/media again; fn = F1-F12
       defcfg = "";
     });
   };

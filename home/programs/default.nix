@@ -16,5 +16,6 @@
     ./ai-tools.nix
     ./terminal-tools.nix
     ./tmux.nix
+    ./psync.nix
   ];
 }
