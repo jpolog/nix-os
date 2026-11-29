@@ -58,6 +58,13 @@ in {
           env-vars.PATH = path;
         };
 
+        # nix-darwin restarts AeroSpace whenever its config changes (every
+        # switch that touches it), and the rebuilt tree comes up as
+        # accordion: put every accordion container back to tiles at start.
+        after-startup-command = [
+          ''exec-and-forget sleep 1; for id in $(aerospace list-windows --all --format '%{window-id} %{window-layout}' | awk '$2 ~ /accordion/ {print $1}'); do aerospace layout --window-id "$id" tiles; done''
+        ];
+
         automatically-unhide-macos-hidden-apps = true;
         default-root-container-layout = "tiles";
         default-root-container-orientation = "auto";
