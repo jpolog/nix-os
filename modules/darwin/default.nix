@@ -17,6 +17,7 @@ in {
     ./window-manager.nix
     ./office.nix
     ./vpn.nix
+    ./server-mode.nix
   ];
 
   # ==========================================================================
@@ -196,15 +197,36 @@ in {
           }
         ];
       };
-      # 60/61 = Ctrl+Space / Ctrl+Option+Space "select input source"
+      # 60 = Ctrl+Space "previous input source": off, Ctrl+Space is LazyVim's.
+      # 61 = Ctrl+Option+Space "next input source": on, kanata's Caps+Space
+      # sends it (external keyboards have no Globe key).
+      # parameters = [character, key code (49 = space), Ctrl+Option mask]
       "com.apple.symbolichotkeys".AppleSymbolicHotKeys = {
         "60".enabled = false;
-        "61".enabled = false;
+        "61" = {
+          enabled = true;
+          value = {
+            parameters = [32 49 786432];
+            type = "standard";
+          };
+        };
       };
-      # With a tiling WM Cmd+L is "focus right", so "Open Location…"
-      # (Safari address bar) moves to Ctrl+L, the same key as on ares.
+      # With a tiling WM Cmd+L is "focus right" and Cmd+=/-/0 resize the
+      # window or pick workspace 10, so these menu items move to Ctrl, the
+      # same keys as on ares: Ctrl+L = "Open Location…" (Safari address
+      # bar), Ctrl+=/-/0 = zoom in/out/actual size. macOS matches the
+      # menu title as shown, so each one is listed in Spanish and English.
       NSGlobalDomain = lib.mkIf (config.athena.windowManager != "none") {
-        NSUserKeyEquivalents."Open Location…" = "^l";
+        NSUserKeyEquivalents = {
+          "Open Location…" = "^l";
+          "Abrir ubicación…" = "^l";
+          "Zoom In" = "^=";
+          "Ampliar" = "^=";
+          "Zoom Out" = "^-";
+          "Reducir" = "^-";
+          "Actual Size" = "^0";
+          "Tamaño real" = "^0";
+        };
       };
 
       "com.apple.AdLib".allowApplePersonalizedAdvertising = false;

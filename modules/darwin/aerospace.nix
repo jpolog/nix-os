@@ -35,6 +35,19 @@ in {
   config = lib.mkIf config.athena.aerospace.enable {
     system.defaults.spaces.spans-displays = true; # AeroSpace recommendation
 
+    # Border around the focused window (AeroSpace draws none): soft white
+    # (70 % opaque, colours are 0xAARRGGBB), neutral on the dark system
+    # theme. JankyBorders can't follow the system accent colour; that one
+    # (default blue) would be 0xff007aff.
+    services.jankyborders = {
+      enable = true;
+      active_color = "0xb3ffffff";
+      inactive_color = "0x00000000";
+      width = 4.0;
+      style = "round";
+      hidpi = true;
+    };
+
     services.aerospace = {
       enable = true;
       settings = {
@@ -70,11 +83,13 @@ in {
           // {
             # --- Windows ---
             cmd-shift-space = "layout floating tiling"; # Super+T float toggle
-            cmd-ctrl-f = "fullscreen"; # Super+F
+            # Super+F; on athena kanata's l+f sends it (Cmd+F stays Find)
+            cmd-ctrl-f = "fullscreen";
             cmd-ctrl-r = "layout tiles accordion"; # tiling <-> scrolling-like
             cmd-ctrl-shift-r = "layout horizontal vertical";
-            cmd-ctrl-equal = "resize smart +50"; # Super+=/-
-            cmd-ctrl-minus = "resize smart -50";
+            # Super+=/-. Takes Cmd+=/- (zoom in browsers, text size in Ghostty)
+            cmd-equal = "resize smart +50";
+            cmd-minus = "resize smart -50";
             cmd-ctrl-0 = "balance-sizes";
 
             # Focus / move, vim keys (Super+H/J/K/L, Super+Shift+H/J/K/L)
@@ -82,6 +97,10 @@ in {
             cmd-j = "focus down";
             cmd-k = "focus up";
             cmd-l = "focus right";
+            # Super+,/. (move -col/+col): previous/next window in order. Takes
+            # Cmd+, (app settings, still in the app menu) and Cmd+. (= Esc).
+            cmd-comma = "focus --boundaries-action wrap-around-the-workspace dfs-prev";
+            cmd-period = "focus --boundaries-action wrap-around-the-workspace dfs-next";
             cmd-shift-h = "move left";
             cmd-shift-j = "move down";
             cmd-shift-k = "move up";

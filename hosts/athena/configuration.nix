@@ -34,12 +34,18 @@
   # "none" = macOS's own window management only.
   athena.windowManager = "aerospace";
 
+  # `server-mode on|off|status`: stay awake (lid closed too) for overnight
+  # agents watched over SSH; see modules/darwin/server-mode.nix
+  athena.serverMode.enable = true;
+
   # Keyboard: the ares KMonad layout, via kanata
   # ==========================================================================
   services.kanata = {
     enable = true;
     configFile = pkgs.writeText "kanata.kbd" (import ../../modules/keyboard/kanata-layout.nix {
       swapAltWin = false; # Cmd already sits next to the space bar
+      lFullscreen = true; # l+f = AeroSpace fullscreen, Cmd+F stays Find
+      capsSpace = "C-A-spc"; # next input source (US <-> Spanish), no Globe key needed
       defcfg = "";
     });
   };

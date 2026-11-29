@@ -219,16 +219,30 @@ in
         *
       '';
 
-      # Homerow: Caps+F = click hints (Tridactyl's f), Caps+G = scroll mode.
-      # kanata turns those into Hyper+F/G (Ctrl+Opt+Shift+Cmd), which nothing
-      # else binds; its own Caps->Hyper option stays off (kanata owns Caps).
-      targets.darwin.defaults."com.superultra.Homerow" = {
+      # Homerow has three modes: click (labels only), search (labels + type
+      # the element's text) and scroll. Caps+F = click hints (Tridactyl's f),
+      # Caps+/ = search, Caps+G = scroll. kanata turns those into Hyper+F/
+      # Hyper+S/Hyper+G (Ctrl+Opt+Shift+Cmd; Hyper+/ never reaches Homerow),
+      # which nothing else binds; its own Caps->Hyper option stays off
+      # (kanata owns Caps). Click mode's
+      # default, Cmd+Shift+Space, is AeroSpace's float toggle.
+      # Since Homerow 3 the shortcuts live in KeyboardShortcuts_<mode>
+      # (macOS virtual key code; modifiers 6912 = Cmd+Shift+Opt+Ctrl).
+      targets.darwin.defaults."com.superultra.Homerow" = let
+        hyper = keyCode: builtins.toJSON {
+          carbonKeyCode = keyCode;
+          carbonModifiers = 6912;
+          mouseButtonNumbers = [];
+          modifierKeyCodes = [];
+        };
+      in {
         launch-at-login = true;
         show-menubar-icon = true;
         enable-hyper-key = false;
-        search-shortcut = "⌃⌥⇧⌘F";
+        KeyboardShortcuts_clickMode = hyper 3; # F
+        KeyboardShortcuts_searchMode = hyper 1; # S (kanata: Caps+/)
+        KeyboardShortcuts_scrollMode = hyper 5; # G
         is-scroll-shortcuts-enabled = true;
-        scroll-shortcut = "⌃⌥⇧⌘G";
         scroll-keys = "hjkl";
         is-auto-click-enabled = true;
       };

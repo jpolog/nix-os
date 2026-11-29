@@ -11,11 +11,12 @@
 # and install it exactly where the official .pkg would: macOS refuses to
 # load a system extension from /nix/store or through a symlink.
 #
-# First run needs two one-time approvals (see docs/Athena.md):
+# First run needs three one-time approvals (see docs/Athena.md):
 #   - System Settings > General > Login Items & Extensions > Driver Extensions:
 #     allow "Karabiner-VirtualHIDDevice-Manager"
-#   - System Settings > Privacy & Security > Input Monitoring: allow kanata
-#     (again after a kanata update, since its store path changes)
+#   - System Settings > Privacy & Security > Input Monitoring and
+#     Accessibility: allow kanata (again after a kanata update, since its
+#     store path changes)
 let
   cfg = config.services.kanata;
   driver = cfg.package.darwinDriver;
@@ -61,7 +62,14 @@ in {
 
     launchd.daemons.kanata.serviceConfig = {
       Label = "org.nixos.kanata";
-      ProgramArguments = ["${cfg.package}/bin/kanata" "--cfg" "${cfg.configFile}"];
+      # At boot launchd runs this before the /nix volume is mounted; spawning a
+      # store path directly then fails with EX_CONFIG and is never retried.
+      # exec keeps kanata itself as the process Input Monitoring is granted to.
+      ProgramArguments = [
+        "/bin/sh"
+        "-c"
+        "/bin/wait4path /nix/store && exec ${cfg.package}/bin/kanata --cfg ${cfg.configFile}"
+      ];
       RunAtLoad = true;
       # Restarts until the driver daemon is up and Input Monitoring is granted
       KeepAlive = true;

@@ -20,7 +20,8 @@
 # that key is Cmd, so the thumb does the same thing on both machines.
 # Super+C/V/X/W/Q/Space already mean copy/paste/cut/close/quit/launcher on
 # macOS and are left alone. Binds that would steal an everyday macOS
-# shortcut (Cmd+S/F/T/B/O/=/-...) move to Cmd+Ctrl+<same key>.
+# shortcut (Cmd+S/T/O...) move to Cmd+Ctrl+<same key>, except the ones
+# kept as on ares by choice: Cmd+B, Cmd+=/-, Cmd+,/. (AeroSpace).
 let
   cfg = config.athena;
   user = config.system.primaryUser;
@@ -37,7 +38,9 @@ let
     "cmd + ctrl - t" = floatTerm "btop"; # Super+Shift+T
     "cmd + alt - space" = floatTerm "nix-search"; # Super+Alt+Space
     "cmd + shift - f" = "open ~"; # Super+Shift+F (file manager)
-    "cmd + ctrl - b" = openApp "Safari"; # Super+B
+    # Super+B, kept as Cmd+B by choice: apps lose Cmd+B (bold in Word,
+    # Obsidian, Notes; use the Format menu)
+    "cmd - b" = openApp "Safari";
     "cmd + ctrl - o" = openApp "Obsidian"; # Super+O
     "cmd + shift - e" = openApp "Microsoft Outlook"; # Super+Shift+E
     "cmd + ctrl + shift - l" = "pmset displaysleepnow"; # lock
@@ -61,9 +64,9 @@ let
       window_focus_last = "cmd + ctrl - period";
 
       window_center = "cmd - m"; # Super+M (toggle-column-center)
-      window_resize = ["cmd + ctrl - equal" "cmd + ctrl - rightbracket"]; # Super+= / Super+]
-      window_shrink = ["cmd + ctrl - minus" "cmd + ctrl - leftbracket"]; # Super+- / Super+[
-      window_fullwidth = "cmd + ctrl - f"; # Super+F
+      window_resize = ["cmd - equal" "cmd + ctrl - rightbracket"]; # Super+= / Super+]
+      window_shrink = ["cmd - minus" "cmd + ctrl - leftbracket"]; # Super+- / Super+[
+      window_fullwidth = "cmd + ctrl - f"; # Super+F (kanata: l+f)
       window_manage = "cmd + shift - space"; # Super+T (float toggle)
       window_stack = "cmd + ctrl - s"; # merge into the column on the left
       window_unstack = "cmd + ctrl + shift - s";

@@ -61,10 +61,17 @@ in {
           # Each AeroSpace Cmd+Return starts its own instance; let it exit
           # with its last window instead of lingering in the Dock.
           quit-after-last-window-closed = true;
-          macos-titlebar-style = "tabs";
+          # No title bar, traffic lights or tab bar: AeroSpace places the
+          # windows and tmux does the tabs. Back to "tabs" to see them again.
+          macos-titlebar-style = "hidden";
           # Cmd+Shift+O toggles full opacity (also in the command palette,
           # Cmd+Shift+P: "Toggle Background Opacity")
-          keybind = ["super+shift+o=toggle_background_opacity"];
+          # Ctrl+=/- = text size, as on ares (Cmd+=/- resize AeroSpace windows)
+          keybind = [
+            "super+shift+o=toggle_background_opacity"
+            "ctrl+equal=increase_font_size:1"
+            "ctrl+minus=decrease_font_size:1"
+          ];
           # New windows fill the screen (maximized, not a full-screen Space)
           maximize = true;
         };
