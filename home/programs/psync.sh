@@ -49,7 +49,7 @@ rsh_in() { ssh "${sshopts[@]}" "$remote" "$@"; } # same, feeding stdin
 ignores=()
 for name in node_modules .direnv .venv venv __pycache__ .pytest_cache \
   .mypy_cache .ruff_cache .next target result 'result-*' .DS_Store \
-  settings.local.json '.headroom_wrap_*'; do
+  settings.local.json '*headroom_wrap*' scheduled_tasks.lock; do
   ignores+=(-ignore "Name $name")
 done
 # Claude Code's agent worktrees: git checkouts tied to absolute paths of the
