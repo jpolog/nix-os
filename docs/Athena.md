@@ -174,11 +174,20 @@ the low-battery sleep, so keep it plugged in.
 - `nix.linux-builder.enable = true;` runs a local Linux VM instead (about 30 GB
   disk, works offline).
 
-## Podman
+## Containers
 
-`podman machine init --disk-size 40 && podman machine start` once. After that
-`podman compose up` works with the existing compose files (the
-`docker-compose` binary is installed for it).
+`athena.containers.backend` in `hosts/athena/configuration.nix` picks the
+runtime (`modules/darwin/containers.nix`); either way `docker`,
+`docker compose`, `docker-compose` and lazydocker (Cmd+D) work as on ares.
+
+- **podman** (default): `docker` is a shim to podman and `DOCKER_HOST`
+  points at the machine's API socket. Once:
+  `podman machine init --disk-size 40`. Then `podman machine start` before
+  working with containers and `podman machine stop` after (the VM does not
+  start at login, so it costs nothing while stopped).
+- **orbstack**: set the option and `nos`; the cask brings its own docker CLI
+  and socket. Lighter and faster, stops itself when idle; free for personal
+  use, paid for commercial use.
 
 ## Headroom
 

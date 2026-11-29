@@ -123,9 +123,8 @@ in
         samply # profiler (replaces perf/heaptrack/valgrind here)
         (writeShellScriptBin "nix-search" (builtins.readFile ../../scripts/dev/nix-search))
 
-        # Containers (podman runs its Linux VM; see docs/Athena.md)
-        podman
-        docker-compose
+        # Containers: the runtime (podman or OrbStack) and `docker` come from
+        # modules/darwin/containers.nix; these talk to it through DOCKER_HOST
         lazydocker
         dive
 

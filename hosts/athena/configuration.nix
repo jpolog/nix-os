@@ -38,6 +38,10 @@
   # agents watched over SSH; see modules/darwin/server-mode.nix
   athena.serverMode.enable = true;
 
+  # Containers (modules/darwin/containers.nix): `docker`/compose/lazydocker
+  # work either way. "orbstack" = faster and lighter, free for personal use.
+  athena.containers.backend = "podman";
+
   # Keyboard: the ares KMonad layout, via kanata
   # ==========================================================================
   services.kanata = {
