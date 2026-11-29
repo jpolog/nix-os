@@ -151,7 +151,30 @@ with lib;
           linemode = "smart_mtime"; # single compact column; no permissions
           ratio = [ 1 3 4 ];
         };
-        opener = {
+        # Linux: the ares apps. macOS: `open` hands files to the app macOS
+        # has set as default (Finder > Get Info > Open with); Preview and
+        # Skim (SyncTeX with vimtex) as the named choices.
+        opener = if pkgs.stdenv.hostPlatform.isDarwin then {
+          view_image = [
+            { run = "open -a Preview %s"; desc = "View Image (Preview)"; block = false; }
+            { run = "open %s"; desc = "Open with default app"; block = false; }
+          ];
+          view_video = [
+            { run = "open %s"; desc = "Play Video (default app)"; block = false; }
+          ];
+          edit_text = [
+            { run = "nvim %s"; desc = "Edit Text (nvim)"; block = true; }
+            { run = "open -t %s"; desc = "Open in default text editor"; block = false; }
+          ];
+          open_pdf = [
+            { run = "open -a Skim %s"; desc = "Open PDF (Skim)"; block = false; }
+            { run = "open -a Preview %s"; desc = "Open PDF (Preview)"; block = false; }
+          ];
+          default_open = [
+            { run = "open %s"; desc = "Open with default app"; block = false; }
+            { run = "open -R %s1"; desc = "Reveal in Finder"; block = false; }
+          ];
+        } else {
           view_image = [
             { run = "imv %s"; desc = "View Image (imv)"; block = false; }
           ];
@@ -172,13 +195,16 @@ with lib;
         open = {
           rules = [
             { mime = "image/*"; use = "view_image"; }
-            { mime = "video/*"; use = "view_video"; }
+            { mime = "{video,audio}/*"; use = "view_video"; }
             { mime = "application/pdf"; use = "open_pdf"; }
             # Text and code files
             { mime = "text/*"; use = "edit_text"; }
             { mime = "application/{json,javascript,typescript,xml,x-yaml,x-toml,x-shellscript}"; use = "edit_text"; }
-            # Catch-all for other files: try nvim first, then xdg-open
-            { url = "*"; use = [ "edit_text" "default_open" ]; }
+            # Everything else (Office documents, archives...): on macOS the
+            # default app first; on Linux nvim first, then xdg-open
+            { url = "*"; use = if pkgs.stdenv.hostPlatform.isDarwin
+                then [ "default_open" "edit_text" ]
+                else [ "edit_text" "default_open" ]; }
           ];
         };
       };
