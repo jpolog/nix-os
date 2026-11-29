@@ -52,6 +52,9 @@ for name in node_modules .direnv .venv venv __pycache__ .pytest_cache \
   settings.local.json '.headroom_wrap_*'; do
   ignores+=(-ignore "Name $name")
 done
+# Claude Code's agent worktrees: git checkouts tied to absolute paths of the
+# machine that made them (broken elsewhere), often many GB
+ignores+=(-ignore "Path .claude/worktrees")
 
 unison_run() { # local-root remote-root (relative to the remote home) [opts]
   local l="$1" r="$2"
