@@ -64,6 +64,19 @@
     (pkgs.writeShellScriptBin "tailscale" ''
       exec /Applications/Tailscale.app/Contents/MacOS/Tailscale "$@"
     '')
+    # `ondacero` (or `radio URL`): the live stream in IINA, no web page
+    # around it. mpv keeps the last ~90 min (128 kbps AAC ~ 60 MB/h) so a
+    # live stream can be paused and rewound; IINA shows it in Now Playing
+    # and takes the media keys.
+    (pkgs.writeShellScriptBin "radio" ''
+      url="''${1:?uso: radio URL}"
+      opts=(--mpv-cache=yes --mpv-demuxer-max-back-bytes=90MiB
+        --mpv-demuxer-max-bytes=16MiB --mpv-force-seekable=yes)
+      /Applications/IINA.app/Contents/MacOS/iina-cli "$url" "''${opts[@]}" >/dev/null 2>&1 &
+    '')
+    (pkgs.writeShellScriptBin "ondacero" ''
+      exec radio https://mdstrm.com/audio/5fada54116646e098d97e6a5/icecast.audio
+    '')
   ];
 
   homebrew.casks = [
@@ -98,6 +111,7 @@
     # External displays: force RGB full range over HDMI (the HP 27fw at
     # home flickers with macOS' default), DDC brightness/volume, HiDPI
     "betterdisplay"
+    "iina" # media player (mpv inside): `ondacero` / `radio URL`
   ];
 
   # App Store apps: `mas` only installs apps the Apple ID has already
