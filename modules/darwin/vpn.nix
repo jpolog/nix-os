@@ -62,18 +62,11 @@ let
             <key>AuthenticationMethod</key><string>None</string>
             <key>ExtendedAuthEnabled</key><integer>1</integer>
             <key>AuthName</key><string>${cfg.umu.username}</string>
-            <key>IKESecurityAssociationParameters</key>
-            <dict>
-              <key>EncryptionAlgorithm</key><string>AES-256</string>
-              <key>IntegrityAlgorithm</key><string>SHA2-256</string>
-              <key>DiffieHellmanGroup</key><integer>2</integer>
-            </dict>
-            <key>ChildSecurityAssociationParameters</key>
-            <dict>
-              <key>EncryptionAlgorithm</key><string>AES-256</string>
-              <key>IntegrityAlgorithm</key><string>SHA2-256</string>
-              <key>DiffieHellmanGroup</key><integer>2</integer>
-            </dict>
+            <!-- No fixed IKE/Child SA parameters: ares pins
+                 aes256-sha256-modp1024, but macOS refuses to create the
+                 service with DH group 2 ("could not create the VPN
+                 service"); its default proposals (AES, SHA2, DH 14/19/20)
+                 are negotiated with the server instead. -->
             <key>DisconnectOnIdle</key><integer>0</integer>
           </dict>
         </dict>
