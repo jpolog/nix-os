@@ -56,11 +56,13 @@ done
 # machine that made them (broken elsewhere), often many GB
 ignores+=(-ignore "Path .claude/worktrees")
 
+# Permission bits (the executable bit of scripts and git hooks) are synced,
+# owners are not (unison's defaults).
 unison_run() { # local-root remote-root (relative to the remote home) [opts]
   local l="$1" r="$2"
   shift 2
   unison "$l" "ssh://$remote/$r" -servercmd "$servercmd" \
-    -perms 0 -times -fastcheck true -log=false \
+    -times -fastcheck true -log=false \
     "${ignores[@]}" "$@"
 }
 
