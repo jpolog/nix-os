@@ -262,6 +262,32 @@ in
 
       home.file."Pictures/Screenshots/.keep".text = "";
 
+      # The HP 27fw at home (HDMI): macOS picks YCbCr 4:4:4 limited range,
+      # which looks washed out and flickers with horizontal lines on it.
+      # Every minute, if it is connected in YCbCr or limited range, switch it
+      # to 8-bit RGB full range through BetterDisplay (its free CLI; does
+      # nothing when BetterDisplay isn't running or the HP isn't plugged in).
+      # Set the monitor's own video level to full (0-255) to match.
+      launchd.agents.hp-rgb-full = {
+        enable = true;
+        config = {
+          ProgramArguments = [
+            "${pkgs.writeShellScript "hp-rgb-full" ''
+              bd=/Applications/BetterDisplay.app/Contents/MacOS/BetterDisplay
+              /usr/bin/pgrep -qx BetterDisplay || exit 0
+              mode=$("$bd" get -nameLike="HP 27fw" -connectionMode 2>/dev/null)
+              case "$mode" in
+              *YCbCr* | *Limited*)
+                "$bd" set -nameLike="HP 27fw" -connectionMode=bpc:8+range:full+encoding:rgb
+                ;;
+              esac
+            ''}"
+          ];
+          RunAtLoad = true;
+          StartInterval = 60;
+        };
+      };
+
       # Projects live in ~/Projects on both machines (tmux sesh, `p`, psync).
       # A plain directory, not a .keep symlink into the store, so nothing
       # host-specific ends up in a synced tree.

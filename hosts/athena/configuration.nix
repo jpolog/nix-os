@@ -86,6 +86,9 @@
     "tailscale-app" # joins the tailnet as "athena" (computerName above)
     "jordanbaird-ice" # tidy the menu bar around the notch
     "homerow" # Vimium-style hints + hjkl scrolling in every app (warpd on ares)
+    # External displays: force RGB full range over HDMI (the HP 27fw at
+    # home flickers with macOS' default), DDC brightness/volume, HiDPI
+    "betterdisplay"
   ];
 
   # App Store apps: `mas` only installs apps the Apple ID has already
