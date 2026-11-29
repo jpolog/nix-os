@@ -112,16 +112,19 @@ preview() {
 }
 
 remote_home() { rsh 'printf %s "$HOME"'; }
-claude_enc() { printf '%s' "$1" | sed 's/[^A-Za-z0-9]/-/g'; }
+# Claude replaces every character that is not [A-Za-z0-9] with "-", one per
+# character (ó is one "-"), hence a UTF-8 locale for sed
+claude_enc() { printf '%s' "$1" | LC_ALL=en_US.UTF-8 sed 's/[^A-Za-z0-9]/-/g'; }
 
-# Conversation folders of project $1: "local-dir\tremote-dir" per line.
-# Claude names them after the absolute path (differs per machine), omp
-# after the path relative to home (the same on both).
+# Conversation folders of a directory ($1, relative to home), its
+# subdirectories included: "local-dir\tremote-dir" per line. Claude names
+# them after the absolute path (differs per machine), omp after the path
+# relative to home (the same on both).
 session_pairs() {
-  local p="$1" rhome lp rp n side pre suffix
+  local rel="$1" rhome lp rp n side pre suffix
   rhome="$(remote_home)"
-  lp="$(claude_enc "$HOME/$root/$p")"
-  rp="$(claude_enc "$rhome/$root/$p")"
+  lp="$(claude_enc "$HOME/$rel")"
+  rp="$(claude_enc "$rhome/$rel")"
   {
     find "$HOME/.claude/projects" -mindepth 1 -maxdepth 1 -printf 'L %f\n' 2>/dev/null || true
     rsh 'ls -1 ~/.claude/projects 2>/dev/null' | sed 's/^/R /'
@@ -132,7 +135,7 @@ session_pairs() {
     printf '.claude/projects/%s\t.claude/projects/%s\n' "$lp$suffix" "$rp$suffix"
   done
   local op
-  op="$(claude_enc "/$root/$p")"
+  op="$(claude_enc "/$rel")"
   {
     find "$HOME/.omp/agent/sessions" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null || true
     rsh 'ls -1 ~/.omp/agent/sessions 2>/dev/null'
@@ -166,11 +169,52 @@ sync_one() {
     return 1
   fi
   [ "$sessions" = 1 ] || return 0
-  session_pairs "$p" | while IFS=$'\t' read -r l r; do
+  sync_sessions "$root/$p"
+}
+
+sync_sessions() { # directory relative to home
+  local l r
+  session_pairs "$1" | while IFS=$'\t' read -r l r; do
     mkdir -p "$HOME/$l"
     rsh "mkdir -p \"\$HOME/$r\""
     echo "   conversaciones: ${l##*/}"
     unison_run "$HOME/$l" "$r" -batch -terse </dev/null || true
+  done
+}
+
+# Folders under ~/Vault (outside ~/Projects: Syncthing moves their files)
+# whose own conversations exist on either machine, relative to home
+conversation_dirs() {
+  local rhome names
+  rhome="$(remote_home)"
+  names="$(
+    {
+      find "$HOME/.claude/projects" "$HOME/.omp/agent/sessions" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null || true
+      rsh 'ls -1 ~/.claude/projects ~/.omp/agent/sessions 2>/dev/null'
+    } | sort -u
+  )"
+  find "$HOME/Vault" -maxdepth 4 -type d \( -name '.*' -prune -o -print \) 2>/dev/null |
+    while IFS= read -r d; do
+      rel="${d#"$HOME"/}"
+      for n in "$(claude_enc "$HOME/$rel")" "$(claude_enc "$rhome/$rel")" "-${rel//\//-}"; do
+        if printf '%s\n' "$names" | grep -qxF -- "$n"; then echo "$rel"; break; fi
+      done
+    done
+}
+
+conversations() { # [PATH...], absolute or relative to home; none = pick
+  local p
+  if [ $# -eq 0 ]; then
+    mapfile -t args < <(conversation_dirs | fzf --multi --reverse --height 85% \
+      --prompt "conversaciones $here ⇄ $remote> " --header 'Tab: marcar · Enter: sincronizar')
+    [ ${#args[@]} -gt 0 ] || exit 0
+    set -- "${args[@]}"
+  fi
+  for p in "$@"; do
+    p="${p%/}"
+    p="${p#"$HOME"/}"
+    echo "━━ $p"
+    sync_sessions "$p"
   done
 }
 
@@ -193,6 +237,7 @@ args=()
 while [ $# -gt 0 ]; do
   case "$1" in
   -l | --list) mode=list ;;
+  -c | --conversations) mode=conversations ;;
   -n | --no-sessions) sessions=0 ;;
   -y | --yes) yes=1 ;;
   --preview)
@@ -208,6 +253,9 @@ psync: sincroniza ~/$root con $remote cuando tú quieras (Unison por SSH)
   psync NOMBRE...   sincronizar esos (rutas relativas a ~/$root)
   psync -l          listar proyectos y dónde existen
   psync -n ...      solo los proyectos, sin las conversaciones de Claude/omp
+  psync -c [RUTA]   solo las conversaciones de una carpeta fuera de ~/Projects
+                    (p. ej. del Vault, cuyos archivos ya mueve Syncthing);
+                    sin RUTA, elige con fzf entre las que tienen conversaciones
   psync -y ...      sin confirmar (los conflictos se saltan igualmente)
 
 Proyecto = carpeta con .git (o un .psync vacío); .nopsync la excluye.
@@ -231,6 +279,7 @@ list)
   projects | while IFS=$'\t' read -r w p; do printf '%-14s %s\n' "$(label "$w")" "$p"; done
   ;;
 preview) preview "${args[0]}" ;;
+conversations) conversations "${args[@]}" ;;
 sync)
   if [ ${#args[@]} -eq 0 ]; then
     mapfile -t args < <(pick)
