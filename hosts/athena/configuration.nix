@@ -64,6 +64,29 @@
     (pkgs.writeShellScriptBin "tailscale" ''
       exec /Applications/Tailscale.app/Contents/MacOS/Tailscale "$@"
     '')
+    # `radio [NAME|URL|stop]`: internet radio in QuickTime Player (built in:
+    # pause, Now Playing, media keys; nothing to install). QuickTime only
+    # takes HLS (.m3u8), not raw Icecast streams. Without arguments, pick a
+    # station with fzf. Stations: "name|url" lines below.
+    (pkgs.writeShellScriptBin "radio" ''
+      stations='Onda Cero|https://atres-live.ondacero.es/live/ondacero/master.m3u8
+      Onda Cero Murcia|https://atres-live.ondacero.es/live/delegaciones/oc/murcia/master.m3u8'
+      stations=$(printf '%s\n' "$stations" | sed 's/^ *//')
+      qt() { /usr/bin/osascript -e "tell application \"QuickTime Player\" to $1" >/dev/null; }
+      play() { qt "close every document"; qt "open URL \"$1\""; echo "▶ $2  (radio stop para parar)"; }
+      case "''${1:-}" in
+        stop) qt "close every document" ;;
+        -l | --list) printf '%s\n' "$stations" | cut -d'|' -f1 ;;
+        http://* | https://*) play "$1" "$1" ;;
+        "")
+          name=$(printf '%s\n' "$stations" | cut -d'|' -f1 | ${pkgs.fzf}/bin/fzf --reverse --height 40% --prompt 'radio> ') || exit 0
+          play "$(printf '%s\n' "$stations" | awk -F'|' -v n="$name" '$1 == n {print $2}')" "$name" ;;
+        *)
+          url=$(printf '%s\n' "$stations" | awk -F'|' -v n="$*" 'tolower($1) == tolower(n) {print $2}')
+          [ -n "$url" ] || { echo "radio: no hay ninguna emisora \"$*\" (radio -l)" >&2; exit 1; }
+          play "$url" "$*" ;;
+      esac
+    '')
   ];
 
   homebrew.casks = [
