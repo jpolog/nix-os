@@ -64,19 +64,43 @@
     (pkgs.writeShellScriptBin "tailscale" ''
       exec /Applications/Tailscale.app/Contents/MacOS/Tailscale "$@"
     '')
-    # `ondacero` (or `radio URL`): the live stream in IINA, no web page
-    # around it. mpv keeps the last ~90 min (128 kbps AAC ~ 60 MB/h) so a
-    # live stream can be paused and rewound; IINA shows it in Now Playing
-    # and takes the media keys.
-    (pkgs.writeShellScriptBin "radio" ''
-      url="''${1:?uso: radio URL}"
-      opts=(--mpv-cache=yes --mpv-demuxer-max-back-bytes=90MiB
-        --mpv-demuxer-max-bytes=16MiB --mpv-force-seekable=yes)
-      /Applications/IINA.app/Contents/MacOS/iina-cli "$url" "''${opts[@]}" >/dev/null 2>&1 &
-    '')
-    (pkgs.writeShellScriptBin "ondacero" ''
-      exec radio https://mdstrm.com/audio/5fada54116646e098d97e6a5/icecast.audio
-    '')
+    # `radio`: internet radio in the terminal (mpv, no window, no web page).
+    #   radio            pick a saved station with fzf
+    #   radio NAME|URL   play a saved station or any stream
+    #   radio -l         list the saved stations
+    # mpv keeps the last ~90 min (128 kbps AAC ~ 60 MB/h), so a live stream
+    # can be paused and rewound; it shows in Now Playing and takes the media
+    # keys. Keys: Space pause, Left/Right 5 s, Down/Up 1 min, q quit.
+    # Stations: name<TAB>URL below (radio-browser.info has the URLs).
+    (pkgs.writeShellApplication {
+      name = "radio";
+      runtimeInputs = [pkgs.mpv pkgs.fzf pkgs.gawk];
+      text = ''
+        stations=$(cat <<'EOF'
+        Onda Cero	https://mdstrm.com/audio/5fada54116646e098d97e6a5/icecast.audio
+        EOF
+        )
+        stations=$(printf '%b\n' "$stations" | sed 's/^ *//')
+        play() { # name url
+          exec mpv --no-video --macos-app-activation-policy=accessory \
+            --cache=yes --demuxer-max-back-bytes=90MiB --demuxer-max-bytes=16MiB \
+            --force-seekable=yes --msg-level=ffmpeg=error \
+            --title="$1" --force-media-title="$1" "$2"
+        }
+        case "''${1:-}" in
+          -l | --list) printf '%s\n' "$stations" | cut -f1 ;;
+          http://* | https://*) play "$1" "$1" ;;
+          "")
+            name=$(printf '%s\n' "$stations" | cut -f1 | fzf --reverse --height 40% --prompt 'radio> ') || exit 0
+            play "$name" "$(printf '%s\n' "$stations" | awk -F'\t' -v n="$name" '$1 == n {print $2}')" ;;
+          *)
+            url=$(printf '%s\n' "$stations" | awk -F'\t' -v n="$*" 'tolower($1) == tolower(n) {print $2}')
+            [ -n "$url" ] || { echo "radio: no hay ninguna emisora \"$*\" (radio -l)" >&2; exit 1; }
+            play "$*" "$url" ;;
+        esac
+      '';
+    })
+    (pkgs.writeShellScriptBin "ondacero" ''exec radio "Onda Cero"'')
   ];
 
   homebrew.casks = [
@@ -111,7 +135,6 @@
     # External displays: force RGB full range over HDMI (the HP 27fw at
     # home flickers with macOS' default), DDC brightness/volume, HiDPI
     "betterdisplay"
-    "iina" # media player (mpv inside): `ondacero` / `radio URL`
   ];
 
   # App Store apps: `mas` only installs apps the Apple ID has already
