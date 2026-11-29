@@ -262,6 +262,28 @@ in
 
       home.file."Pictures/Screenshots/.keep".text = "";
 
+      # Focus follows the mouse (AeroSpace has only mouse-follows-focus).
+      # AutoRaise focuses and raises the window under the pointer; with tiles
+      # nothing overlaps, so raising is harmless. Holding Ctrl pauses it;
+      # small jitters (mouseDelta) and Space switches are ignored. Needs
+      # Accessibility for its binary (again after an update, like kanata).
+      launchd.agents.autoraise = {
+        enable = true;
+        config = {
+          ProgramArguments = [
+            "${pkgs.autoraise}/bin/autoraise"
+            "-delay" "1"
+            "-pollMillis" "50"
+            "-mouseDelta" "0.1"
+            "-ignoreSpaceChanged" "true"
+            "-disableKey" "control"
+          ];
+          RunAtLoad = true;
+          KeepAlive = true;
+          ProcessType = "Interactive";
+        };
+      };
+
       # The HP 27fw at home (HDMI), through BetterDisplay's free CLI, every
       # minute (does nothing when BetterDisplay isn't running or the HP isn't
       # plugged in):
