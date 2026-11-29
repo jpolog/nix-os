@@ -144,7 +144,7 @@ session_pairs() {
 }
 
 sync_one() {
-  local p="$1" w l r
+  local p="$1" w l r rc=0
   w="$(where_of "$p")"
   [ -n "$w" ] || {
     echo "psync: no existe $p" >&2
@@ -154,10 +154,16 @@ sync_one() {
   # Unison needs the parent of each root
   mkdir -p "$(dirname "$HOME/$root/$p")"
   rsh "mkdir -p \"\$HOME/$root/$(dirname "$p")\""
+  # unison exits 1 when it skipped something (conflicts), 2 on some failed
+  # files, 3 when it could not sync at all; only the last stops here
   if [ "$yes" = 1 ] || [ "$w" != both ]; then
-    unison_run "$HOME/$root/$p" "$root/$p" -batch || true
+    unison_run "$HOME/$root/$p" "$root/$p" -batch || rc=$?
   else
-    unison_run "$HOME/$root/$p" "$root/$p" -ui text -auto || true
+    unison_run "$HOME/$root/$p" "$root/$p" -ui text -auto || rc=$?
+  fi
+  if [ "$rc" -ge 3 ]; then
+    echo "psync: $p no se ha sincronizado; las conversaciones tampoco" >&2
+    return 1
   fi
   [ "$sessions" = 1 ] || return 0
   session_pairs "$p" | while IFS=$'\t' read -r l r; do
@@ -215,6 +221,11 @@ EOF
 done
 
 ensure_master
+if [ "$mode" != list ] && ! rsh "test -x '$servercmd'"; then
+  echo "psync: $remote no tiene unison en $servercmd" >&2
+  echo "  aplica allí la config con psync activado (nos) y vuelve a probar" >&2
+  exit 1
+fi
 case "$mode" in
 list)
   projects | while IFS=$'\t' read -r w p; do printf '%-14s %s\n' "$(label "$w")" "$p"; done
