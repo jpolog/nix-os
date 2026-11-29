@@ -64,6 +64,9 @@ in {
           # No title bar, traffic lights or tab bar: AeroSpace places the
           # windows and tmux does the tabs. Back to "tabs" to see them again.
           macos-titlebar-style = "hidden";
+          # New windows start in ~, not in the last window's directory
+          working-directory = "home";
+          window-inherit-working-directory = false;
           # Cmd+Shift+O toggles full opacity (also in the command palette,
           # Cmd+Shift+P: "Toggle Background Opacity")
           # Ctrl+=/- = text size, as on ares (Cmd+=/- resize AeroSpace windows)

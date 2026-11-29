@@ -549,7 +549,12 @@ with lib;
         plugins = [
           "git"
           "sudo"
-          "docker"
+        ]
+        # macOS: `docker` is the podman shim, which reports podman's version;
+        # the plugin then copies a read-only completion file into its cache
+        # and fails to overwrite it on every new shell
+        ++ optional (!pkgs.stdenv.hostPlatform.isDarwin) "docker"
+        ++ [
           "docker-compose"
           "kubectl"
           "terraform"
