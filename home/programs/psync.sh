@@ -156,6 +156,50 @@ session_pairs() {
   done
 }
 
+# Git guard. Unison copies .git file by file, which is right while only one
+# machine moved the branch (the other just catches up). If both committed,
+# copying would drop one side's commits: fetch the other side's branch,
+# merge it here with git, then make the other side's .git match this one.
+# Returns 0 to go on (sets git_prefer_local after a merge), 1 to stop.
+git_guard() {
+  local p="$1" dir="$HOME/$root/$1" rdir="\$HOME/$root/$1" lh rh lb rb ans
+  git_prefer_local=0
+  [ -d "$dir/.git" ] || return 0
+  lh=$(git -C "$dir" rev-parse -q --verify HEAD 2>/dev/null) || return 0
+  rh=$(rsh "git -C \"$rdir\" rev-parse -q --verify HEAD 2>/dev/null") || return 0
+  [ "$lh" = "$rh" ] && return 0
+  # One side is simply ahead: the file sync carries it over
+  if git -C "$dir" cat-file -e "$rh^{commit}" 2>/dev/null &&
+    git -C "$dir" merge-base --is-ancestor "$rh" "$lh"; then return 0; fi
+  if rsh "git -C \"$rdir\" cat-file -e $lh^{commit} 2>/dev/null &&
+    git -C \"$rdir\" merge-base --is-ancestor $lh $rh"; then return 0; fi
+  lb=$(git -C "$dir" symbolic-ref -q --short HEAD) || lb=
+  rb=$(rsh "git -C \"$rdir\" symbolic-ref -q --short HEAD") || rb=
+  if [ -z "$lb" ] || [ "$lb" != "$rb" ]; then
+    echo "psync: $p está en '$lb' aquí y en '$rb' en $remote; pon la misma rama en los dos y repite" >&2
+    return 1
+  fi
+  git -C "$dir" fetch -q "ssh://$remote/~/$root/$p" "$rb:refs/remotes/$remote/$rb" || return 1
+  echo "   la rama $lb ha avanzado en los dos equipos"
+  echo "   solo aquí ($here):"
+  git -C "$dir" log --oneline "$remote/$rb..$lb" | sed 's/^/     /'
+  echo "   solo en $remote:"
+  git -C "$dir" log --oneline "$lb..$remote/$rb" | sed 's/^/     /'
+  if [ "$yes" != 1 ]; then
+    printf '   ¿fusionarlas aquí con git merge? [S/n] '
+    read -r ans </dev/tty || ans=n
+    case "$ans" in [nN]*) echo "psync: $p sin sincronizar" >&2; return 1 ;; esac
+  fi
+  if git -C "$dir" merge --no-edit "$remote/$rb" >/dev/null; then
+    echo "   fusionado: $(git -C "$dir" log --oneline -1)"
+    git_prefer_local=1
+    return 0
+  fi
+  git -C "$dir" merge --abort 2>/dev/null || true
+  echo "psync: $p: la fusión tiene conflictos; resuélvela con 'git merge $remote/$rb' y repite" >&2
+  return 1
+}
+
 sync_one() {
   local p="$1" w l r rc=0
   w="$(where_of "$p")"
@@ -167,6 +211,13 @@ sync_one() {
   # Unison needs the parent of each root
   mkdir -p "$(dirname "$HOME/$root/$p")"
   rsh "mkdir -p \"\$HOME/$root/$(dirname "$p")\""
+  if [ "$w" = both ]; then
+    git_guard "$p" || return 1
+    # After a merge here, .git on this side is the truth
+    if [ "$git_prefer_local" = 1 ]; then
+      unison_run "$HOME/$root/$p" "$root/$p" -batch -path .git -prefer "$HOME/$root/$p" >/dev/null || true
+    fi
+  fi
   # unison exits 1 when it skipped something (conflicts), 2 on some failed
   # files, 3 when it could not sync at all; only the last stops here
   if [ "$yes" = 1 ] || [ "$w" != both ]; then
@@ -242,6 +293,7 @@ pick() {
 
 sessions=1
 yes=0
+pick_always=0
 mode=sync
 args=()
 while [ $# -gt 0 ]; do
@@ -250,6 +302,7 @@ while [ $# -gt 0 ]; do
   -c | --conversations) mode=conversations ;;
   -n | --no-sessions) sessions=0 ;;
   -y | --yes) yes=1 ;;
+  -p | --pick) pick_always=1 ;;
   --preview)
     mode=preview
     shift
@@ -259,7 +312,8 @@ while [ $# -gt 0 ]; do
     cat <<EOF
 psync: sincroniza ~/$root con $remote cuando tú quieras (Unison por SSH)
 
-  psync             elegir proyectos con fzf (Tab marca varios) y sincronizarlos
+  psync             dentro de un proyecto: ese; fuera: elegir con fzf (Tab marca varios)
+  psync -p          elegir con fzf aunque estés dentro de un proyecto
   psync NOMBRE...   sincronizar esos (rutas relativas a ~/$root)
   psync -l          listar proyectos y dónde existen
   psync -n ...      solo los proyectos, sin las conversaciones de Claude/omp
@@ -269,6 +323,8 @@ psync: sincroniza ~/$root con $remote cuando tú quieras (Unison por SSH)
   psync -y ...      sin confirmar (los conflictos se saltan igualmente)
 
 Proyecto = carpeta con .git (o un .psync vacío); .nopsync la excluye.
+Si la rama de git avanzó en los dos equipos, psync trae los commits del otro
+y propone fusionarlos con git antes de copiar nada.
 No tengas la misma conversación abierta en los dos equipos a la vez.
 EOF
     exit 0
@@ -291,6 +347,15 @@ list)
 preview) preview "${args[0]}" ;;
 conversations) conversations "${args[@]}" ;;
 sync)
+  # Inside a project: that project, no picker
+  if [ ${#args[@]} -eq 0 ] && [ "$pick_always" = 0 ]; then
+    here_rel="${PWD#"$HOME/$root"/}"
+    if [ "$here_rel" != "$PWD" ]; then
+      while IFS=$'\t' read -r _ p; do
+        case "$here_rel/" in "$p"/*) args=("$p"); break ;; esac
+      done < <(projects)
+    fi
+  fi
   if [ ${#args[@]} -eq 0 ]; then
     mapfile -t args < <(pick)
     [ ${#args[@]} -gt 0 ] || exit 0
