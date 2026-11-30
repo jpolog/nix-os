@@ -224,6 +224,22 @@ in
         
         # Quick reload
         bind r source-file ~/.config/tmux/tmux.conf \; display "Reloaded tmux config!"
+
+        # --- Nested tmux (this one wrapping another over SSH) ---
+        # F12 (fn+F12 on athena) switches this tmux off: no prefix and no
+        # root bindings, so every key, Alt+N included, reaches the inner one.
+        # The status bar turns grey with OFF; F12 again switches it back.
+        bind -T root F12 \
+          set prefix None \; \
+          set key-table off \; \
+          set status-style "fg=#6c7086,bg=default" \; \
+          if -F '#{pane_in_mode}' 'send-keys -X cancel' \; \
+          refresh-client -S
+        bind -T off F12 \
+          set -u prefix \; \
+          set -u key-table \; \
+          set -u status-style \; \
+          refresh-client -S
         
         # --- Pane Renaming & Borders ---
         bind-key T command-prompt -p "Rename Pane: " -I "#{pane_title}" "select-pane -T '%%'"
@@ -261,7 +277,7 @@ in
         set -g status-left "#[fg=#1e1e2e,bg=${config.programs.tmux.accent},bold]  #S #[bg=default] "
         
         # Right status: prefix indicator and the host, to tell machines apart
-        set -g status-right "#{prefix_highlight} #[fg=${config.programs.tmux.accent},bold]#h "
+        set -g status-right "#{?#{==:#{client_key_table},off},#[fg=#1e1e2e#,bg=#6c7086#,bold] OFF #[default] ,}#{prefix_highlight} #[fg=${config.programs.tmux.accent},bold]#h "
         # Window status
         setw -g window-status-format "#[fg=#6c7086,bg=default] #I:#W "
         setw -g window-status-current-format "#[fg=${config.programs.tmux.accent},bold,bg=default]  #I:#W "
