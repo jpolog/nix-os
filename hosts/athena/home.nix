@@ -255,6 +255,17 @@ in
         is-auto-click-enabled = true;
       };
 
+      # Zathura for long documents (yazi: O on a PDF); same settings as ares'
+      # research profile, SyncTeX to nvim/vimtex included. ~100 MiB (MuPDF).
+      programs.zathura = {
+        enable = true;
+        options = {
+          selection-clipboard = "clipboard";
+          synctex = true;
+          synctex-editor-command = "nvim --headless -c \"VimtexInverseSearch %{line} '%{input}'\"";
+        };
+      };
+
       # Skim -> nvim inverse search (Cmd+Shift+click in the PDF)
       targets.darwin.defaults."net.sourceforge.skim-app.skim" = {
         SKTeXEditorPreset = "Custom";

@@ -168,6 +168,7 @@ with lib;
           ];
           open_pdf = [
             { run = "open -a Skim %s"; desc = "Open PDF (Skim)"; block = false; }
+            { run = "zathura %s"; desc = "Open PDF (Zathura)"; block = false; orphan = true; }
             { run = "open -a Preview %s"; desc = "Open PDF (Preview)"; block = false; }
           ];
           default_open = [
