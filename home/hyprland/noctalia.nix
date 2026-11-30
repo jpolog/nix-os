@@ -94,7 +94,7 @@ in {
 
       set -g status-style "bg=default,fg={{colors.on_surface.default.hex}}"
       set -g status-left  "#[fg={{colors.on_primary.default.hex}},bg={{colors.primary.default.hex}},bold]  #S #[bg=default] "
-      set -g status-right "#{prefix_highlight} "
+      set -g status-right "#{prefix_highlight} #[fg={{colors.primary.default.hex}},bold]#h "
 
       setw -g window-status-format         "#[fg={{colors.on_surface_variant.default.hex}},bg=default] #I:#W "
       setw -g window-status-current-format "#[fg={{colors.primary.default.hex}},bold,bg=default]  #I:#W "

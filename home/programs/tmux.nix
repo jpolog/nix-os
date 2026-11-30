@@ -79,6 +79,16 @@ let
   '';
 in
 {
+  # Per-machine accent for the status bar, so a tmux on another host (over
+  # SSH) is told apart at a glance. Hosts with Noctalia (ares) take the
+  # shell palette instead.
+  options.programs.tmux.accent = mkOption {
+    type = types.str;
+    default = "#cba6f7"; # Catppuccin Mocha mauve
+    example = "#fab387";
+    description = "Accent colour of the tmux status bar and active pane border.";
+  };
+
   config = mkIf config.home.profiles.cli.enable {
     programs.tmux = {
       enable = true;
@@ -235,10 +245,10 @@ in
         
         # Pane borders (Mocha palette)
         set -g pane-border-style fg=#313244
-        set -g pane-active-border-style fg=#cba6f7
+        set -g pane-active-border-style fg=${config.programs.tmux.accent}
         
         # Message style
-        set -g message-style bg=#1e1e2e,fg=#cba6f7,bold
+        set -g message-style bg=#1e1e2e,fg=${config.programs.tmux.accent},bold
         
         # Status Bar Design
         set -g status-bg default
@@ -248,13 +258,13 @@ in
         set -g status-right-length 90
         
         # Left status: Just the Session name
-        set -g status-left "#[fg=#1e1e2e,bg=#cba6f7,bold]  #S #[bg=default] "
+        set -g status-left "#[fg=#1e1e2e,bg=${config.programs.tmux.accent},bold]  #S #[bg=default] "
         
-        # Right status: Just the Prefix Highlight indicator
-        set -g status-right "#{prefix_highlight} "
+        # Right status: prefix indicator and the host, to tell machines apart
+        set -g status-right "#{prefix_highlight} #[fg=${config.programs.tmux.accent},bold]#h "
         # Window status
         setw -g window-status-format "#[fg=#6c7086,bg=default] #I:#W "
-        setw -g window-status-current-format "#[fg=#cba6f7,bold,bg=default]  #I:#W "
+        setw -g window-status-current-format "#[fg=${config.programs.tmux.accent},bold,bg=default]  #I:#W "
 
         # --- Palette sync with the Noctalia shell ---
         # Rendered by the "tmux" user template declared in home/hyprland/noctalia.nix

@@ -50,6 +50,10 @@ in
         remote = "ares";
       };
 
+      # tmux in Catppuccin peach here (ares: the Noctalia palette), so the
+      # two machines look different side by side or over SSH
+      programs.tmux.accent = "#fab387";
+
       # tmux only on athena
       programs.zellij.enable = lib.mkForce false;
       programs.alacritty.enable = lib.mkForce false;
