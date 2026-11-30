@@ -224,6 +224,11 @@ in
         bind -n M-. next-window
         bind -n M-c new-window -c "#{pane_current_path}"
         bind -n M-z resize-pane -Z
+        # Copy helpers without the prefix (kanata: hold d + f / g / x). Alt+
+        # Shift, so zsh keeps Alt+F/Alt+X
+        bind -n M-F run-shell -b ${pkgs.tmuxPlugins.tmux-thumbs}/share/tmux-plugins/tmux-thumbs/tmux-thumbs.sh
+        bind -n M-G run-shell -b ${pkgs.tmuxPlugins.jump}/share/tmux-plugins/jump/scripts/tmux-jump.sh
+        bind -n M-X run-shell "\"${pkgs.tmuxPlugins.extrakto}/share/tmux-plugins/extrakto/scripts/open.sh\" \"#{pane_id}\""
         bind -n M-s display-popup -E -w 70% -h 70% "tmux-sessionizer"
 
         # Shift arrow to switch windows
