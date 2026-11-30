@@ -114,6 +114,7 @@
     "zotero"
     "obsidian"
     "skim" # PDF viewer with SyncTeX for vimtex
+    "presentation" # Présentation: native PDF/Beamer presenter, to compare with pdfpc
 
     # Personal / utilities
     "bitwarden" # also the SSH agent (see home.nix)
