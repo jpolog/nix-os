@@ -140,6 +140,11 @@ in {
             run = ["layout floating"];
           }
           {
+            # pdfpc puts its presenter and slides full screen on each display
+            "if".window-title-regex-substring = "^pdfpc - ";
+            run = ["layout floating"];
+          }
+          {
             "if".app-id = "com.apple.systempreferences";
             run = ["layout floating"];
           }

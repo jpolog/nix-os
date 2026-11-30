@@ -135,6 +135,8 @@ in
         # Research: LaTeX compiled locally (medium scheme + thesis staples)
         (texliveMedium.withPackages (ps: [ps.latexmk ps.biblatex ps.biber]))
         pandoc
+        pdfpc # talks; config and `pdfpc-here` further down
+        (writeShellScriptBin "pdfpc-here" ''exec ${pdfpc}/bin/pdfpc --windowed=both "$@"'')
       ];
 
       # SSH keys: the same ones as ares, from secrets/athena.yaml (sops,
@@ -265,6 +267,22 @@ in
           synctex-editor-command = "nvim --headless -c \"VimtexInverseSearch %{line} '%{input}'\"";
         };
       };
+
+      # pdfpc, the talk presenter used on ares: presenter view (notes, timer,
+      # next slide) on the main display, slides on the other. `pdfpc-here` =
+      # both windowed, for rehearsing on one screen. `pdfpc -s` swaps the
+      # screens if they come up the wrong way round.
+      # Same stylesheet as ares: big timer and notes
+      xdg.configFile."pdfpc/pdfpc.css".text = ''
+        /* pdfpc custom CSS (shared with ares) */
+        #timer, .timer, .bottomText {
+            font-size: 60px;
+            font-weight: bold;
+        }
+        .note, .notes, textview {
+            font-size: 45px;
+        }
+      '';
 
       # Skim -> nvim inverse search (Cmd+Shift+click in the PDF)
       targets.darwin.defaults."net.sourceforge.skim-app.skim" = {
