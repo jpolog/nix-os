@@ -5,6 +5,7 @@ with lib;
 let
   # System clipboard reader (Wayland on ares, native on macOS)
   pasteCmd = if pkgs.stdenv.hostPlatform.isDarwin then "pbpaste" else "wl-paste";
+  copyCmd = if pkgs.stdenv.hostPlatform.isDarwin then "pbcopy" else "${pkgs.wl-clipboard}/bin/wl-copy";
   # Advanced Tmux Sessionizer (Powered by Sesh + FZF)
   # Discovers projects, zoxide directories, active tmux sessions, and persistent configured sessions
   tmux-sessionizer = pkgs.writeShellScriptBin "tmux-sessionizer" ''
@@ -106,7 +107,22 @@ in
         extrakto   # Fuzzy extract text from pane via prefix + tab
         tmux-fzf   # Manage sessions/windows/panes via fzf (prefix + F)
         logging    # Save pane history to file via prefix + shift + P
-        tmux-thumbs # Fast copy-paste like Vimium (prefix + space)
+        # Hints on everything copyable on screen (prefix + Space): type the
+        # letters and it is in the system clipboard; an UPPERCASE hint also
+        # pastes it into the pane
+        {
+          plugin = tmux-thumbs;
+          extraConfig = ''
+            set -g @thumbs-command 'echo -n {} | ${copyCmd} && tmux display-message "Copiado: {}"'
+            set -g @thumbs-upcase-command 'echo -n {} | ${copyCmd} && tmux set-buffer -- {} && tmux paste-buffer'
+          '';
+        }
+        # easymotion/flash for copy mode (prefix + g): type a character, then
+        # the label shown over the place to jump to
+        {
+          plugin = jump;
+          extraConfig = "set -g @jump-key 'g'";
+        }
         fzf-tmux-url      # Open URLs from pane via fzf (prefix + u)
         open              # Open highlighted text in system default or editor (o or Ctrl-o)
         tmux-sessionx     # Ultimate visual session manager with previews (prefix + o)
