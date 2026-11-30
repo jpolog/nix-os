@@ -247,7 +247,7 @@ in
         bind r source-file ~/.config/tmux/tmux.conf \; display "Reloaded tmux config!"
 
         # --- Nested tmux (this one wrapping another over SSH) ---
-        # F12 (fn+F12 on athena) switches this tmux off: no prefix and no
+        # F12 (kanata: hold d + t, on any keyboard) switches this tmux off: no prefix and no
         # root bindings, so every key, Alt+N included, reaches the inner one.
         # The status bar turns grey with OFF; F12 again switches it back.
         bind -T root F12 \

@@ -186,11 +186,12 @@ in ''
   ;;   h ;  previous / next window    n  new window
   ;;   y    zoom pane                 p  sesh (switch session)
   ;;   left hand: f hints to copy (thumbs), g jump in copy mode,
-  ;;              x extract lines/words (extrakto)
+  ;;              x extract lines/words (extrakto), t = F12 (outer tmux
+  ;;              on/off when nesting; any keyboard, unlike the top row)
   (deflayer tmux
     ${topRow "tmux"}
     _    _    _    _    _    _    _    _    _    _    _    _    _    _
-    _    _    _    _    _    _    A-z  A-7  A-8  A-9  A-s  _    _    _
+    _    _    _    _    _    f12  A-z  A-7  A-8  A-9  A-s  _    _    _
     _    _    _    _    A-S-f A-S-g A-comm A-4 A-5 A-6 A-.  _    _
     _    _    A-S-x _    _    _    A-c  A-1  A-2  A-3  _    _
     _    _    _              _              _    _
